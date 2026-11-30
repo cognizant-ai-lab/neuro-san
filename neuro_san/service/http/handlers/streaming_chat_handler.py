@@ -184,7 +184,7 @@ class StreamingChatHandler(BaseRequestHandler):
                 # so log it at INFO and do not re-raise: Tornado would log the exception as an ERROR.
                 self.logger.info(metadata, "[%d] Request handler stream closed.", self.worker_id)
 
-            # Swallow. For event agents, it's ok if the client goes away before processing is done.
+            # Swallow: a client that closes the stream is not a server error.
 
         except asyncio.TimeoutError:
             self.logger.info(metadata, "[%d] Chat request timeout for %s in %f seconds.",

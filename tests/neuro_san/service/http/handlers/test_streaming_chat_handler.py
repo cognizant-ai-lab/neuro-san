@@ -112,7 +112,12 @@ class TestStreamingChatHandler(IsolatedAsyncioTestCase):
             # Keep streaming until the handler closes this generator
             for index in range(self.MESSAGE_COUNT):
                 await asyncio.sleep(self.MESSAGE_INTERVAL_SECONDS)
-                yield {"response": {"type": "AI", "text": f"message {index}"}}
+                yield {
+                    "response": {
+                        "type": "AI",
+                        "text": f"message {index}",
+                    },
+                }
         finally:
             self.generator_closed = True
 
@@ -148,7 +153,10 @@ class TestStreamingChatHandler(IsolatedAsyncioTestCase):
         # and the handler has flushed its first result.
         async with asyncio.timeout(self.WAIT_SECONDS):
             while b"message 0" not in received:
-                received += await reader.read(200)
+                chunk: bytes = await reader.read(200)
+                # An empty read means the server closed the connection.
+                self.assertNotEqual(chunk, b"", "The server closed the connection before the first message.")
+                received += chunk
         writer.close()
 
         await self._wait_until_called(self.application.finish_client_request)
