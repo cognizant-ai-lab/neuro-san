@@ -100,6 +100,13 @@ class TestOllamaLlmPolicy(TestCase):
         llm: Any = self._build_llm({"max_tokens": 1024})
         self.assertEqual(1024, llm.num_predict)
 
+    def test_null_num_predict_falls_back_to_max_tokens(self):
+        """
+        A num_predict set to null in the llm_config itself also falls back to max_tokens.
+        """
+        llm: Any = self._build_llm({"num_predict": None, "max_tokens": 1024})
+        self.assertEqual(1024, llm.num_predict)
+
     def test_num_predict_wins_over_max_tokens(self):
         """
         An explicit num_predict takes precedence over max_tokens.
