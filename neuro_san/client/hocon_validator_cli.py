@@ -85,7 +85,8 @@ class HoconValidatorCli:
         except (ParseException, ParseSyntaxException) as exception:
             print(f"Error: Failed to parse HOCON file - {exception}", file=sys.stderr)
             return 2
-        except ValueError as exception:
+        except (TypeError, ValueError) as exception:
+            # A toolbox_info_file that is not a string raises TypeError.
             print(f"Error: {exception}", file=sys.stderr)
             return 2
 
