@@ -29,6 +29,7 @@ from neuro_san.client.hocon_validator_cli import HoconValidatorCli
 from neuro_san.internals.utils.neuro_san_config import NeuroSanConfig
 
 
+# pylint: disable=too-many-public-methods
 class TestHoconValidatorCli(unittest.TestCase):
     """
     Unit tests for the HoconValidatorCli class.
