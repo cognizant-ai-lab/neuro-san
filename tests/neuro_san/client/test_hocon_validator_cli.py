@@ -151,6 +151,23 @@ class TestHoconValidatorCli(unittest.TestCase):
             exit_code, _ = self._run_cli_on_hocon(hocon_content)
         self.assertEqual(exit_code, 0)
 
+    def test_missing_toolbox_info_file_returns_two(self) -> None:
+        """A HOCON that lists a toolbox tool by name and names a toolbox info file that does not exist returns 2."""
+        hocon_content: str = """
+        {
+            toolbox_info_file: "/no/such/toolbox_info.hocon"
+            tools: [
+                {
+                    name: "test_agent"
+                    instructions: "Test instructions"
+                    tools: ["get_current_date_time"]
+                }
+            ]
+        }
+        """
+        exit_code, _ = self._run_cli_on_hocon(hocon_content)
+        self.assertEqual(exit_code, 2)
+
     def test_unreachable_agent_returns_one(self):
         """A HOCON with an unreachable agent returns exit code 1."""
         hocon_content: str = """
