@@ -67,6 +67,7 @@ Items in ***bold*** are essentials. Try to understand these first.
     - [description - a shorter way to give the function description](#description-2)
     - [***instructions*** - main system prompt for the agent](#instructions)
     - [***tools*** - list of other agents/tools that this agent may access](#tools-agents)
+        - [Toolbox Tools](#toolbox-tools)
         - [External Agents](#external-agents)
         - [MCP Servers](#mcp-servers)
             - [Authentication](#authentication)
@@ -782,6 +783,8 @@ Each entry may be one of the following:
 
 - The name of another agent within the same network definition.
 
+- The name of a tool in the [toolbox](#toolbox). See [Toolbox Tools](#toolbox-tools).
+
 - A string reference to an [external agent](./external_agents.md)
 
 - A string or dictionary reference to an [MCP server](./mcp_tools.md)
@@ -793,6 +796,30 @@ It is important to note that just because an agent is listed in the tools does n
 be called by an LLM.  The tools listing is merely a full description of what is _available_ to the agent.
 It is the agent itself that actually decides which tools (if any) to invoke depending on its instructions
 and the context of its query.
+
+#### Toolbox Tools
+
+A name that is not an agent of this network can be the name of a tool in the [toolbox](#toolbox):
+
+```json
+{
+    "name": "announcer",
+    "instructions": "Tell the user the current time.",
+    "tools": ["get_current_date_time"]
+}
+```
+
+This is short for an entry of the same name that uses the tool:
+
+```json
+{
+    "name": "get_current_date_time",
+    "toolbox": "get_current_date_time"
+}
+```
+
+Write the entry yourself to set [args](#args) for the tool or to give it another name. When an agent of the
+network has the same name as a toolbox tool, the agent is used.
 
 #### External Agents
 
@@ -908,6 +935,9 @@ For more information on tool schema, see the [toolbox_info_hocon_reference](./to
 
 Note that an agent using `toolbox` cannot have a `tools` field. A toolbox agent executes code directly
 rather than calling an LLM, so it cannot invoke other tools as downstream agents.
+
+An agent can also list a toolbox tool by name in its [tools](#tools-agents) without an entry for it.
+See [Toolbox Tools](#toolbox-tools).
 
 Example networks using tools from toolbox:
 

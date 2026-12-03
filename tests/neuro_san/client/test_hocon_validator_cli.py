@@ -131,6 +131,26 @@ class TestHoconValidatorCli(unittest.TestCase):
         exit_code, _ = self._run_cli_on_hocon(hocon_content)
         self.assertEqual(exit_code, 1)
 
+    def test_toolbox_tool_listed_by_name_returns_zero(self) -> None:
+        """A HOCON whose agent lists a toolbox tool by name, with no entry for it, returns exit code 0."""
+        hocon_content: str = """
+        {
+            tools: [
+                {
+                    name: "test_agent"
+                    instructions: "Test instructions"
+                    tools: ["get_current_date_time"]
+                }
+            ]
+        }
+        """
+        # Only the default toolbox, which has get_current_date_time, counts here.
+        with patch.dict(os.environ):
+            os.environ.pop("AGENT_TOOLBOX_INFO_FILE", None)
+            NeuroSanConfig.reset_for_testing()
+            exit_code, _ = self._run_cli_on_hocon(hocon_content)
+        self.assertEqual(exit_code, 0)
+
     def test_unreachable_agent_returns_one(self):
         """A HOCON with an unreachable agent returns exit code 1."""
         hocon_content: str = """
