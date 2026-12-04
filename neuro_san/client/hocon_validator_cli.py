@@ -77,17 +77,22 @@ class HoconValidatorCli:
 
         try:
             raw_config: Dict[str, Any] = self.parse_file(abs_file_path, self.args.registry_dir, restorer)
+            # Resolving can read the network's toolbox info file, so its errors are reported here too.
+            resolved_config: Dict[str, Any] = self.resolve_config(raw_config)
         except FileNotFoundError as exception:
             print(f"Error: File not found - {exception}", file=sys.stderr)
+            return 2
+        except OSError as exception:
+            # For example, a toolbox_info_file that is a directory or cannot be read.
+            print(f"Error: Could not read file - {exception}", file=sys.stderr)
             return 2
         except (ParseException, ParseSyntaxException) as exception:
             print(f"Error: Failed to parse HOCON file - {exception}", file=sys.stderr)
             return 2
-        except ValueError as exception:
+        except (TypeError, ValueError) as exception:
+            # A toolbox_info_file that is not a string raises TypeError.
             print(f"Error: {exception}", file=sys.stderr)
             return 2
-
-        resolved_config: Dict[str, Any] = self.resolve_config(raw_config)
 
         # Duplicate agent names are a structural failure, not a validation one,
         # so they short-circuit with exit code 2 to match the server's load path.

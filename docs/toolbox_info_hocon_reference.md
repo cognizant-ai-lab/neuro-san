@@ -56,7 +56,8 @@ in your own configuration files.
 ## Tool Definition Schema
 
 Each top-level key in the toolbox info file represents a usable tool name. These names can be referenced in the
-agent network’s [`toolbox`](./agent_hocon_reference.md#toolbox).
+agent network’s [`toolbox`](./agent_hocon_reference.md#toolbox), or listed by name in an agent's
+[`tools`](./agent_hocon_reference.md#toolbox-tools).
 
 The value for each key is a dictionary describing the tool's properties. The schema differs slightly between
 `langchain tools` and `coded tools`, as detailed below.
