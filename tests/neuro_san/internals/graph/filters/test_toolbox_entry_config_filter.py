@@ -134,6 +134,20 @@ class TestToolboxEntryConfigFilter(TestCase):
 
         self.assert_unchanged(config)
 
+    def test_entry_renamed_by_name_correction_wins(self) -> None:
+        """
+        An entry whose name NameCorrectionConfigFilter turns into the listed name
+        counts as an entry of the network, so no second entry is added.
+        """
+        config: Dict[str, Any] = self.make_config([TestToolboxEntryConfigFilter.TOOLBOX_TOOL])
+        entry: Dict[str, Any] = {
+            "name": "get/current_date_time",
+            "toolbox": TestToolboxEntryConfigFilter.TOOLBOX_TOOL,
+        }
+        config.get("tools").append(entry)
+
+        self.assert_unchanged(config)
+
     def test_name_listed_twice_gets_one_entry(self) -> None:
         """
         A toolbox tool that two agents list gets a single entry.

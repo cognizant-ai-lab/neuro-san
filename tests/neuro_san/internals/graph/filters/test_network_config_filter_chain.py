@@ -103,6 +103,31 @@ class TestNetworkConfigFilterChain(TestCase):
         self.assertEqual(len(tools), 2)
         self.assertEqual(tools[1].get("toolbox"), "get_current_date_time")
 
+    def test_entry_renamed_by_name_correction_is_not_doubled(self) -> None:
+        """
+        An agent that lists the corrected name of an entry such as "get/current_date_time"
+        still gets that entry, and no second entry for the toolbox tool of the same name.
+        """
+        config: Dict[str, Any] = {
+            "tools": [
+                {
+                    "name": "announcer",
+                    "instructions": "Tell the user the time.",
+                    "tools": ["get_current_date_time"],
+                },
+                {
+                    "name": "get/current_date_time",
+                    "toolbox": "get_current_date_time",
+                },
+            ],
+        }
+
+        result: Dict[str, Any] = self.filter_with_default_toolbox(config)
+
+        tools: List[Dict[str, Any]] = result.get("tools")
+        self.assertEqual(len(tools), 2)
+        self.assertEqual(tools[1].get("name"), "get_current_date_time")
+
     def test_description_gets_its_replacement_strings(self) -> None:
         """
         A sub-agent's description that uses replacement strings is filled in inside

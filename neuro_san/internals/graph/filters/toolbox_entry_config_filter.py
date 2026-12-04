@@ -25,6 +25,7 @@ from typing_extensions import override
 
 from leaf_common.config.config_filter import ConfigFilter
 
+from neuro_san.internals.graph.filters.name_correction_config_filter import NameCorrectionConfigFilter
 from neuro_san.internals.interfaces.context_type_toolbox_factory import ContextTypeToolboxFactory
 from neuro_san.internals.run_context.factory.master_toolbox_factory import MasterToolboxFactory
 from neuro_san.internals.validation.network.abstract_network_validator import AbstractNetworkValidator
@@ -103,8 +104,11 @@ class ToolboxEntryConfigFilter(ConfigFilter):
 
         :param tools: The "tools" list of the agent network
         :return: The names, each once, in the order they are first listed. External agent and
-                MCP server references are not included.
+                MCP server references are not included, nor are names that an entry gets from
+                NameCorrectionConfigFilter.
         """
+        name_correction: NameCorrectionConfigFilter = NameCorrectionConfigFilter()
+
         # Collect the names of the network's own entries.
         entry_names: Set[str] = set()
         tool: Any = None
@@ -114,6 +118,9 @@ class ToolboxEntryConfigFilter(ConfigFilter):
             entry_name: Any = tool.get("name")
             if isinstance(entry_name, str):
                 entry_names.add(entry_name)
+                # NameCorrectionConfigFilter runs later and renames "a/b" to "a_b",
+                # so an agent that lists "a_b" already has this entry.
+                entry_names.add(name_correction.validate_name(entry_name))
 
         # Collect the names each agent lists that are not among them.
         unlisted_names: List[str] = []

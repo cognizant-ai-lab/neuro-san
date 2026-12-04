@@ -169,6 +169,24 @@ class TestHoconValidatorCli(unittest.TestCase):
         exit_code, _ = self._run_cli_on_hocon(hocon_content)
         self.assertEqual(exit_code, 2)
 
+    def test_toolbox_info_file_that_is_a_directory_returns_two(self) -> None:
+        """A HOCON that lists a toolbox tool by name and names a directory as its toolbox info file returns 2."""
+        hocon_content: str = """
+        {
+            toolbox_info_file: "TOOLBOX_DIR"
+            tools: [
+                {
+                    name: "test_agent"
+                    instructions: "Test instructions"
+                    tools: ["get_current_date_time"]
+                }
+            ]
+        }
+        """
+        with tempfile.TemporaryDirectory() as toolbox_dir:
+            exit_code, _ = self._run_cli_on_hocon(hocon_content.replace("TOOLBOX_DIR", toolbox_dir))
+        self.assertEqual(exit_code, 2)
+
     def test_non_string_toolbox_info_file_returns_two(self) -> None:
         """A HOCON that lists a toolbox tool by name and gives a toolbox_info_file that is not a string returns 2."""
         hocon_content: str = """

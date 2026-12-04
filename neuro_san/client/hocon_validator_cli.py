@@ -82,6 +82,10 @@ class HoconValidatorCli:
         except FileNotFoundError as exception:
             print(f"Error: File not found - {exception}", file=sys.stderr)
             return 2
+        except OSError as exception:
+            # For example, a toolbox_info_file that is a directory or cannot be read.
+            print(f"Error: Could not read file - {exception}", file=sys.stderr)
+            return 2
         except (ParseException, ParseSyntaxException) as exception:
             print(f"Error: Failed to parse HOCON file - {exception}", file=sys.stderr)
             return 2
