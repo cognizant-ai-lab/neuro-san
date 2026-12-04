@@ -61,13 +61,14 @@ class ToolboxEntryConfigFilter(ConfigFilter):
             return basis_config
 
         tools: Any = basis_config.get("tools")
-        if not isinstance(tools, list) or len(tools) == 0:
+        if not isinstance(tools, list):
             # Nothing to do. Exit early.
             return basis_config
 
         unlisted_names: List[str] = self.find_unlisted_names(tools)
         if len(unlisted_names) == 0:
-            # Every listed name has an entry, so there is no need to load the toolbox.
+            # Every listed name has an entry, or there are no tools,
+            # so there is no need to load the toolbox.
             return basis_config
 
         toolbox_factory: ContextTypeToolboxFactory = MasterToolboxFactory.create_toolbox_factory(basis_config)
@@ -80,7 +81,8 @@ class ToolboxEntryConfigFilter(ConfigFilter):
         new_entries: List[Dict[str, Any]] = []
         name: str = None
         for name in unlisted_names:
-            if toolbox_factory.get_tool_info(name) is None:
+            tool_info: Dict[str, Any] = toolbox_factory.get_tool_info(name)
+            if tool_info is None:
                 continue
             new_entry: Dict[str, Any] = {
                 "name": name,
@@ -120,7 +122,8 @@ class ToolboxEntryConfigFilter(ConfigFilter):
                 entry_names.add(entry_name)
                 # NameCorrectionConfigFilter runs later and renames "a/b" to "a_b",
                 # so an agent that lists "a_b" already has this entry.
-                entry_names.add(name_correction.validate_name(entry_name))
+                corrected_name: str = name_correction.validate_name(entry_name)
+                entry_names.add(corrected_name)
 
         # Collect the names each agent lists that are not among them.
         unlisted_names: List[str] = []
@@ -138,10 +141,14 @@ class ToolboxEntryConfigFilter(ConfigFilter):
                 if not isinstance(agent_tool, str):
                     # A dictionary is an MCP server reference.
                     continue
-                if AbstractNetworkValidator.is_url_or_path(agent_tool):
+                is_reference: bool = AbstractNetworkValidator.is_url_or_path(agent_tool)
+                if is_reference:
                     # An external agent or MCP server reference.
                     continue
-                if agent_tool in entry_names or agent_tool in unlisted_names:
+                if agent_tool in entry_names:
+                    continue
+                if agent_tool in unlisted_names:
+                    # Each name is kept once.
                     continue
                 unlisted_names.append(agent_tool)
 
