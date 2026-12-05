@@ -1538,7 +1538,8 @@
 
         "openai": {
             "args": {
-                # Consumed by LangChainRunContext, not passed to the chat-model constructor.
+                # Consumed by LangChainRunContext, not passed to the chat-model constructor. Declaring this key
+                # marks the class as supporting provider_tools (see docs/provider_tools.md).
                 "provider_tools": null,
                 # Note that we can only supply arguments that are "Just Data" in nature.
                 # See https://python.langchain.com/api_reference/openai/chat_models/langchain_openai.chat_models.base.ChatOpenAI.html
@@ -1653,6 +1654,9 @@
             # https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle
             "extends": "openai",
             "args": {
+                # Consumed by LangChainRunContext, not passed to the chat-model constructor. Declaring this key
+                # marks the class as supporting provider_tools (see docs/provider_tools.md).
+                "provider_tools": null,
                 # Note that we can only supply arguments that are "Just Data" in nature.
 
                 # The resource endpoint, https://<resource>.openai.azure.com. When null, the inherited
@@ -1687,7 +1691,8 @@
         },
         "anthropic": {
             "args": {
-                # Consumed by LangChainRunContext, not passed to the chat-model constructor.
+                # Consumed by LangChainRunContext, not passed to the chat-model constructor. Declaring this key
+                # marks the class as supporting provider_tools (see docs/provider_tools.md).
                 "provider_tools": null,
                 # Note that we can only supply arguments that are "Just Data" in nature.
                 # See https://python.langchain.com/api_reference/anthropic/chat_models/langchain_anthropic.chat_models.ChatAnthropic.html#langchain_anthropic.chat_models.ChatAnthropic
@@ -1863,7 +1868,8 @@
         },
         "gemini": {
             "args": {
-                # Consumed by LangChainRunContext, not passed to the chat-model constructor.
+                # Consumed by LangChainRunContext, not passed to the chat-model constructor. Declaring this key
+                # marks the class as supporting provider_tools (see docs/provider_tools.md).
                 "provider_tools": null,
                 # Note that we can only supply arguments that are "Just Data" in nature.
                 # See https://python.langchain.com/api_reference/google_genai/chat_models/langchain_google_genai.chat_models.ChatGoogleGenerativeAI.html
