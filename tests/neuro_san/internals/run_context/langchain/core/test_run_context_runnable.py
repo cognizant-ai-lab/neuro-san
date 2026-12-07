@@ -38,6 +38,7 @@ from langchain_core.messages.human import HumanMessage
 from langchain_core.messages.tool import ToolMessage
 from langchain_core.outputs import LLMResult
 from langchain_core.outputs.chat_generation import ChatGeneration
+from langchain_core.utils.utils import LC_AUTO_PREFIX
 from openai import RateLimitError
 
 from neuro_san.internals.run_context.langchain.journaling.journaling_callback_handler import JournalingCallbackHandler
@@ -409,6 +410,17 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-ma
             block_types.append(block["type"])
         return block_types
 
+    def _assert_fresh_id(self, message: BaseMessage) -> None:
+        """
+        Asserts that a message has the id of a newly made message, not an id from a provider.
+        Before langchain-core 1.9.0 a new message has no id. From 1.9.0 on it gets an id
+        that starts with LC_AUTO_PREFIX.
+
+        :param message: The message to check
+        """
+        if message.id is not None:
+            self.assertTrue(message.id.startswith(LC_AUTO_PREFIX), f"Not an id made by langchain-core: {message.id}")
+
     async def test_invoke_agent_chain_preserves_block_content_answer(self) -> None:
         """
         A thinking-first native answer is journaled as the native message with
@@ -444,7 +456,7 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-ma
         final: BaseMessage = written[-1]
         self.assertIsInstance(final, AIMessage)
         self.assertEqual(final.content, "the answer")
-        self.assertIsNone(final.id)
+        self._assert_fresh_id(final)
         self.assertEqual(final.response_metadata, {})
         self.assertIsNone(final.usage_metadata)
 
@@ -488,15 +500,16 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-ma
         """
         A text + tool_use native answer (every Anthropic tool-calling turn
         without reasoning) is text-only once tool calls are set aside, so it
-        keeps the fresh AIMessage shape: no id, no metadata, no tool calls.
+        keeps the fresh AIMessage shape: no provider id, no metadata, no tool calls.
         """
-        runnable, written = self._make_invoking_runnable({"messages": [ContentFixtures.anthropic_tool_use()]})
+        native: AIMessage = ContentFixtures.anthropic_tool_use().model_copy(update={"id": "msg_1"})
+        runnable, written = self._make_invoking_runnable({"messages": [native]})
         await runnable.invoke_agent_chain(inputs={}, runnable_config={}, max_attempts=1)
 
         final: BaseMessage = written[-1]
         self.assertIsInstance(final, AIMessage)
         self.assertEqual(final.content, "Let me look that up.")
-        self.assertIsNone(final.id)
+        self._assert_fresh_id(final)
         self.assertEqual(final.response_metadata, {})
         self.assertEqual(final.tool_calls, [])
 
@@ -505,12 +518,13 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-ma
         List-of-strings native content carries no block structure, so it is
         journaled as the joined plain text.
         """
-        runnable, written = self._make_invoking_runnable({"messages": [ContentFixtures.list_of_str()]})
+        native: AIMessage = ContentFixtures.list_of_str().model_copy(update={"id": "msg_1"})
+        runnable, written = self._make_invoking_runnable({"messages": [native]})
         await runnable.invoke_agent_chain(inputs={}, runnable_config={}, max_attempts=1)
 
         final: BaseMessage = written[-1]
         self.assertEqual(final.content, "part one, part two")
-        self.assertIsNone(final.id)
+        self._assert_fresh_id(final)
 
     async def test_invoke_agent_chain_bare_output_dict_stays_text(self) -> None:
         """
@@ -523,7 +537,7 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-ma
         final: BaseMessage = written[-1]
         self.assertIsInstance(final, AIMessage)
         self.assertEqual(final.content, "Please set OPENAI_API_KEY")
-        self.assertIsNone(final.id)
+        self._assert_fresh_id(final)
 
     async def test_invoke_agent_chain_mixed_content_falls_back_to_text(self) -> None:
         """
