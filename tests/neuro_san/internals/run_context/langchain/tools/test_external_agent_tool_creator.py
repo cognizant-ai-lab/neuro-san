@@ -248,11 +248,10 @@ class TestExternalAgentToolCreator(IsolatedAsyncioTestCase):
         """
         A declared parameters schema with an explicit empty properties dict
         plus an unsupported dialect key (e.g. additionalProperties) is still
-        a declared contract. Since verify_function_json() now accepts empty
-        properties outright (to support genuine zero-argument tools), it can
-        no longer be relied on to reject this case: it must be rejected here
-        instead - never silently synthesized or built as a zero-argument tool
-        that drops the caller's request (issue #1228).
+        a declared contract. ensure_external_parameters() leaves it untouched
+        and verify_function_json() rejects it as invalid - never silently
+        synthesized or built as a zero-argument tool that drops the caller's
+        request (issue #1228).
         """
         creator: ExternalAgentToolCreator = self.make_creator({
             "description": "Answers music questions.",

@@ -432,9 +432,13 @@ These include API_KEY errors, ValueErrors from tools, and other unexpected excep
 being: these errors would just happen again anyway so why waste the tokens?
 
 Between retry attempts, the runtime applies exponential backoff with full jitter, honoring any server-provided
-retry hints (such as `retryDelay` or `Retry-After`). Tunable via `AGENT_LLM_RETRY_BASE_DELAY_SECONDS`,
-`AGENT_LLM_RETRY_MAX_DELAY_SECONDS`, and `AGENT_LLM_RETRY_QUOTA_CAP_SECONDS`. When `max_execution_seconds`
-is set, backoff sleeps are capped so retries do not exceed the remaining execution budget.
+retry hints (such as `retryDelay` or `Retry-After`). Backoff parameters can be tuned in
+[`llm_config`](#llm_config) (either at network scope, per agent, or in `default_config` of an
+[`llm_info_file`](#llm_info_file)) via `retry_base_delay_seconds` (default `1.0`),
+`retry_max_delay_seconds` (default `60.0`), and `retry_quota_cap_seconds` (default `60.0`).
+HOCON environment variable substitution (for example `${?AGENT_LLM_RETRY_BASE_DELAY_SECONDS}`) can be used in
+`llm_config` if environment-driven overrides are needed. When `max_execution_seconds` is set, backoff sleeps
+are capped so retries do not exceed the remaining execution budget.
 
 The default setting is to use 3 attempts.
 

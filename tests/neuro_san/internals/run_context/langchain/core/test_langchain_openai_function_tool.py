@@ -169,6 +169,23 @@ class TestLangChainOpenAIFunctionTool(IsolatedAsyncioTestCase):
         instance = tool.args_schema()
         self.assertIsNotNone(instance)
 
+    def test_empty_properties_with_unsupported_dialect_key_raises_tool_spec_error(self):
+        """
+        A parameters block with empty properties plus an unsupported JSON Schema dialect key
+        (e.g. additionalProperties) is rejected as invalid rather than accepted as zero-arg.
+        """
+        function_json = {
+            "name": "unsupported_dialect_tool",
+            "description": "Tool declaring an unsupported schema dialect.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {"type": "string"},
+            },
+        }
+        with self.assertRaisesRegex(ToolSpecError, "at least one argument dictionary"):
+            LangChainOpenAIFunctionTool.from_function_json(function_json, MagicMock())
+
     def test_non_dict_parameters_raises_tool_spec_error(self):
         """
         A non-dict "parameters" value follows the invalid-spec error path

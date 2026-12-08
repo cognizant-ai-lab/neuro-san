@@ -432,7 +432,8 @@ class LangChainRunContext(RunContext):
                                       tool_caller=self.tool_caller,
                                       error_detector=self.error_detector,
                                       session_id=session_id,
-                                      tracing_context=self.tracing_context)
+                                      tracing_context=self.tracing_context,
+                                      llm_config=self.llm_config)
         runnable_config: Dict[str, Any] = runnable.prepare_runnable_config(session_id=session_id,
                                                                            use_run_name=True)
 

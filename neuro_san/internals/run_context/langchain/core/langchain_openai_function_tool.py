@@ -122,6 +122,12 @@ class LangChainOpenAIFunctionTool(BaseTool):
             properties: Dict[str, Any] = parameters.get("properties")
             if properties is None or not isinstance(properties, Dict):
                 message = f"Function for {name} needs to have a properties dictionary as part of its parameters.\n"
+            elif len(properties.keys()) == 0 and not {"type", "properties", "required"}.issuperset(parameters.keys()):
+                # Genuine zero-argument tools declare only type/properties/(optional required)
+                # with an empty properties dict. A parameters block carrying other schema keys
+                # (e.g. additionalProperties, anyOf, $ref) alongside empty properties is a
+                # declared contract in an unsupported dialect and must still be rejected.
+                message = f"Function for {name} needs to have at least one argument dictionary in its properties.\n"
 
         if len(message) > 0:
             message += """

@@ -1970,5 +1970,14 @@
         "max_tokens": null,                 # The maximum number of tokens to use in
                                             # computing prompt tokens. By default this comes from
                                             # the model description in this class.
+
+        "retry_base_delay_seconds": 1.0,    # Initial base delay (in seconds) for exponential backoff
+                                            # with full jitter between retry attempts.
+
+        "retry_max_delay_seconds": 60.0,    # Maximum cap (in seconds) on exponential backoff delay
+                                            # between retry attempts.
+
+        "retry_quota_cap_seconds": 60.0,    # Maximum cap (in seconds) when honoring server-provided
+                                            # retry hints (such as Retry-After or Google RPC retryDelay).
     },
 }

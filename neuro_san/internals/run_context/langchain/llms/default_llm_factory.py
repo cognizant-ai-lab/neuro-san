@@ -74,7 +74,14 @@ class DefaultLlmFactory(EnvironmentConfiguration, ContextTypeLlmFactory, LangCha
                                     the model description in this class.
     """
 
-    KEYS_TO_REMOVE_FOR_USER_CLASS: ClassVar[Set[str]] = {"class", "provider_tools", "verbose"}
+    KEYS_TO_REMOVE_FOR_USER_CLASS: ClassVar[Set[str]] = {
+        "class",
+        "provider_tools",
+        "retry_base_delay_seconds",
+        "retry_max_delay_seconds",
+        "retry_quota_cap_seconds",
+        "verbose",
+    }
 
     # Lazily import specific errors from llm providers
     API_KEY_ERRORS: ClassVar[Tuple[Type[Any], ...]] = ResolverUtil.create_type_tuple([

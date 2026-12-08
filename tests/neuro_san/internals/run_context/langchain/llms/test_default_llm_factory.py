@@ -730,3 +730,20 @@ print("FACTORY_IMPORTED_WITHOUT_OPENAI")
         resolve_model_name_alias() hands back a name llm_info does not know, unchanged.
         """
         self.assertEqual(self.UNKNOWN_MODEL, self.factory.resolve_model_name_alias(self.UNKNOWN_MODEL))
+
+    def test_default_config_includes_retry_backoff_defaults_and_strips_for_user_class(self) -> None:
+        """
+        default_llm_info.hocon defines retry backoff defaults in default_config, and
+        DefaultLlmFactory strips those keys before unpacking kwargs into a custom user class.
+        """
+        default_config: Dict[str, Any] = self.factory.get_llm_infos().get("default_config", {})
+        self.assertEqual(1.0, default_config.get("retry_base_delay_seconds"))
+        self.assertEqual(60.0, default_config.get("retry_max_delay_seconds"))
+        self.assertEqual(60.0, default_config.get("retry_quota_cap_seconds"))
+
+        retry_keys: set[str] = {
+            "retry_base_delay_seconds",
+            "retry_max_delay_seconds",
+            "retry_quota_cap_seconds",
+        }
+        self.assertTrue(retry_keys.issubset(DefaultLlmFactory.KEYS_TO_REMOVE_FOR_USER_CLASS))

@@ -43,6 +43,7 @@ from openai import RateLimitError
 
 from neuro_san.internals.run_context.langchain.journaling.journaling_callback_handler import JournalingCallbackHandler
 
+from neuro_san.internals.run_context.langchain.core.retry_backoff import RetryBackoff
 from neuro_san.internals.run_context.langchain.core.run_context_runnable import RunContextRunnable
 from neuro_san.message.types.agent_framework_message import AgentFrameworkMessage
 from neuro_san.message.utils.content_utils import ContentUtils
@@ -84,7 +85,7 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-ma
         """
         Isolate tests from real backoff sleep delays.
         """
-        sleep_patcher = patch.object(RunContextRunnable, "do_sleep", new_callable=AsyncMock)
+        sleep_patcher = patch.object(RetryBackoff, "do_sleep", new_callable=AsyncMock)
         sleep_patcher.start()
         self.addCleanup(sleep_patcher.stop)
 
@@ -886,3 +887,73 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-ma
         self.assertEqual(chat_history[1].content, "{'running_cost': 3.0}")
         self.assertEqual(chat_history[2].tool_calls, [RunContextRunnableTestHelpers.tool_call("call_1")])
         self.assertEqual(chat_history[3].content, "{'running_cost': 6.0}")
+
+    async def test_invoke_agent_chain_calls_retry_backoff_on_recoverable_error(self) -> None:
+        """
+        invoke_agent_chain delegates to RetryBackoff.sleep_before_retry when a recoverable
+        rate-limit error occurs.
+        """
+        journal: MagicMock = MagicMock()
+        journal.write_message = AsyncMock()
+        runnable: RunContextRunnable = RunContextRunnable.model_construct(
+            journal=journal,
+            sensitive_logger=MagicMock(),
+            error_detector=MagicMock(handle_error=RunContextRunnableTestHelpers.passthrough),
+            chat_history=None
+        )
+        rate_error: RateLimitError = RateLimitError(
+            message="Please retry in 3.0s",
+            response=MagicMock(status_code=429, headers={}),
+            body=None
+        )
+        successful_state: Dict[str, Any] = {"output": "Recovered successfully"}
+        run_chain_mock: AsyncMock = AsyncMock(side_effect=[rate_error, successful_state])
+
+        with patch.object(RunContextRunnable, "run_chain", new=run_chain_mock):
+            with patch.object(RetryBackoff, "sleep_before_retry", new_callable=AsyncMock) as mock_sleep:
+                await runnable.invoke_agent_chain(inputs={"input": "test"}, runnable_config={}, max_attempts=2)
+                mock_sleep.assert_awaited_once_with(0, rate_error)
+
+    async def test_rate_limit_error_with_api_key_message_stops_retrying(self) -> None:
+        """
+        A rate-limit-typed error whose message is an API-key/billing problem (e.g. Gemini's
+        "prepayment credits are depleted" or OpenAI's "insufficient_quota") stops retrying
+        immediately and journals the friendly API key guidance.
+        """
+        cases: List[Tuple[str, str]] = [
+            ("400 Your prepayment credits are depleted. Please top up your balance.", "GOOGLE_API_KEY"),
+            (
+                "Error code: 429 - {'error': {'message': 'You exceeded your current quota, please check "
+                "your plan and billing details.', 'type': 'insufficient_quota', 'code': 'insufficient_quota'}}",
+                "OPENAI_API_KEY",
+            ),
+        ]
+        # Verify each provider's billing/quota 429 fails fast without retrying.
+        error_message: str = ""
+        expected_key: str = ""
+        for error_message, expected_key in cases:
+            with self.subTest(expected_key=expected_key):
+                journal: MagicMock = MagicMock()
+                journal.write_message = AsyncMock()
+                runnable: RunContextRunnable = RunContextRunnable.model_construct(
+                    journal=journal,
+                    logger=MagicMock(),
+                    sensitive_logger=MagicMock(),
+                    error_detector=MagicMock(handle_error=RunContextRunnableTestHelpers.passthrough),
+                    chat_history=None
+                )
+                billing_error: RateLimitError = RateLimitError(
+                    message=error_message,
+                    response=MagicMock(status_code=429, headers={}),
+                    body=None
+                )
+                run_chain_mock: AsyncMock = AsyncMock(side_effect=billing_error)
+
+                with patch.object(RunContextRunnable, "run_chain", new=run_chain_mock):
+                    with patch.object(RetryBackoff, "sleep_before_retry", new_callable=AsyncMock) as mock_sleep:
+                        await runnable.invoke_agent_chain(inputs={"input": "test"}, runnable_config={}, max_attempts=3)
+                        mock_sleep.assert_not_awaited()
+
+                run_chain_mock.assert_awaited_once()
+                written_message: Any = journal.write_message.await_args.args[0]
+                self.assertIn(expected_key, written_message.content)
