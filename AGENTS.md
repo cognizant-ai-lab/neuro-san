@@ -43,7 +43,7 @@ Rules for coding agents in neuro-san. Follow them and make sure the checks in §
   comprehension would be shorter.
 - **Always use type hints.** Every function/method signature needs type hints for all parameters and the return
   type; annotate a variable assignment too when the type isn't obvious from the right-hand side.
-- **snake_case** for functions, methods, variables, parameters and attributes; **PascalCase** for classes;
+- **snake_case** for functions, methods, variables, parameters and attributes and file names; **PascalCase** for classes; File names should correspond directly to class names.
   **UPPER_CASE** for constants. Comment the reason if an external API forces `camelCase`.
 - Read dictionary values with `.get()`, never `dict[key]`; plain subscript is fine for assignment
   (`config["key"] = value`).
@@ -74,7 +74,7 @@ Rules for coding agents in neuro-san. Follow them and make sure the checks in §
   documenting. Write docstrings and comments in present tense: what the code or test does today, not
   its history (no "used to ...", "Previously ...").
 - Keep all code comments brief, written in Standard Technical English.
-- Add code comments for every for loop.
+- Add code comments for every for loop or complex conditionals.
 - Add type hints for every looping variable.
 - Mark overridden methods with `@override` (`from typing_extensions import override`). Comment the non-obvious:
   threading/lifecycle behavior and the reason behind a design decision — not what a line already says.
