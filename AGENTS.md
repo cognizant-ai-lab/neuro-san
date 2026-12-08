@@ -43,7 +43,7 @@ Rules for coding agents in neuro-san. Follow them and make sure the checks in §
   comprehension would be shorter.
 - **Always use type hints.** Every function/method signature needs type hints for all parameters and the return
   type; annotate a variable assignment too when the type isn't obvious from the right-hand side.
-- **snake_case** for functions, methods, variables, parameters and attributes and file names; **PascalCase** for classes; File names should correspond directly to class names.
+- **snake_case** for functions, methods, variables, parameters, attributes and source file names; **PascalCase** for classes; File names should correspond directly to class names.
   **UPPER_CASE** for constants. Comment the reason if an external API forces `camelCase`.
 - Read dictionary values with `.get()`, never `dict[key]`; plain subscript is fine for assignment
   (`config["key"] = value`).
