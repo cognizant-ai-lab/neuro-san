@@ -18,15 +18,115 @@ from typing import Any
 from typing import Dict
 from typing import List
 
+import os
+
 from unittest import TestCase
+from unittest.mock import patch
+
+from typing_extensions import override
 
 from neuro_san.internals.graph.filters.network_config_filter_chain import NetworkConfigFilterChain
+from neuro_san.internals.utils.neuro_san_config import NeuroSanConfig
 
 
 class TestNetworkConfigFilterChain(TestCase):
     """
     Unit tests for NetworkConfigFilterChain: the filters it applies and their order.
     """
+
+    @override
+    def setUp(self) -> None:
+        """
+        Reloads NeuroSanConfig after each test, once the environment the test changed is restored.
+        """
+        self.addCleanup(NeuroSanConfig.reset_for_testing)
+
+    @staticmethod
+    def filter_with_default_toolbox(config: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Filters the config with AGENT_TOOLBOX_INFO_FILE unset, so only the default toolbox counts.
+
+        :param config: The agent network config dictionary
+        :return: The filtered config dictionary
+        """
+        with patch.dict(os.environ):
+            os.environ.pop("AGENT_TOOLBOX_INFO_FILE", None)
+            NeuroSanConfig.reset_for_testing()
+            return NetworkConfigFilterChain().filter_config(config)
+
+    def test_toolbox_entry_gets_the_defaults(self) -> None:
+        """
+        The entry added for a toolbox tool listed by name gets the network-wide defaults,
+        like an entry written in the file, because ToolboxEntryConfigFilter runs before DefaultsConfigFilter.
+        """
+        config: Dict[str, Any] = {
+            "max_execution_seconds": 30,
+            "tools": [
+                {
+                    "name": "announcer",
+                    "instructions": "Tell the user the time.",
+                    "tools": ["get_current_date_time"],
+                },
+            ],
+        }
+
+        result: Dict[str, Any] = self.filter_with_default_toolbox(config)
+
+        tools: List[Dict[str, Any]] = result.get("tools")
+        self.assertEqual(len(tools), 2)
+        self.assertEqual(tools[1].get("toolbox"), "get_current_date_time")
+        self.assertEqual(tools[1].get("max_execution_seconds"), 30)
+
+    def test_toolbox_tool_listed_by_an_agent_from_replacement_values(self) -> None:
+        """
+        A toolbox tool listed by an agent spec that comes whole from replacement_values
+        gets its entry, because ToolboxEntryConfigFilter runs after commondefs substitution.
+        """
+        config: Dict[str, Any] = {
+            "commondefs": {
+                "replacement_values": {
+                    "announcer_spec": {
+                        "name": "announcer",
+                        "instructions": "Tell the user the time.",
+                        "tools": ["get_current_date_time"],
+                    },
+                },
+            },
+            "tools": [
+                "announcer_spec",
+            ],
+        }
+
+        result: Dict[str, Any] = self.filter_with_default_toolbox(config)
+
+        tools: List[Dict[str, Any]] = result.get("tools")
+        self.assertEqual(len(tools), 2)
+        self.assertEqual(tools[1].get("toolbox"), "get_current_date_time")
+
+    def test_entry_renamed_by_name_correction_is_not_doubled(self) -> None:
+        """
+        An agent that lists the corrected name of an entry such as "get/current_date_time"
+        still gets that entry, and no second entry for the toolbox tool of the same name.
+        """
+        config: Dict[str, Any] = {
+            "tools": [
+                {
+                    "name": "announcer",
+                    "instructions": "Tell the user the time.",
+                    "tools": ["get_current_date_time"],
+                },
+                {
+                    "name": "get/current_date_time",
+                    "toolbox": "get_current_date_time",
+                },
+            ],
+        }
+
+        result: Dict[str, Any] = self.filter_with_default_toolbox(config)
+
+        tools: List[Dict[str, Any]] = result.get("tools")
+        self.assertEqual(len(tools), 2)
+        self.assertEqual(tools[1].get("name"), "get_current_date_time")
 
     def test_description_gets_its_replacement_strings(self) -> None:
         """
