@@ -21,13 +21,18 @@ import asyncio
 from collections.abc import Mapping
 from logging import Logger
 from logging import getLogger
+import math
 import random
 import re
 from time import monotonic
 from typing import Any
+from typing import List
 from typing import Optional
 from typing import Pattern
+from typing import Set
 from typing import Tuple
+
+from leaf_common.logging.sensitive_logger import SensitiveLogger
 
 from neuro_san.internals.interfaces.context_type_llm_factory import ContextTypeLlmFactory
 from neuro_san.internals.interfaces.invocation_context import InvocationContext
@@ -56,10 +61,14 @@ class RetryBackoff:
     MAX_DELAY_KEY: str = "retry_max_delay_seconds"
     QUOTA_CAP_KEY: str = "retry_quota_cap_seconds"
 
+    # Cap exponent input to avoid OverflowError on very large max_attempts values.
+    MAX_EXPONENT_ATTEMPT: int = 60
+
     # Regex pattern to extract server retry delay hints from exception text.
     # "try again" covers OpenAI's actual rate-limit wording ("Please try again in 20s.").
+    # Trailing \b avoids false matches on phrases like "wait for 2 sessions".
     RETRY_DELAY_PATTERN: Pattern[str] = re.compile(
-        r"(?:retry|try again|wait|backoff)\s+(?:after|for|in)\s+([0-9]+(?:\.[0-9]+)?)\s*s(?:ec(?:ond)?s?)?",
+        r"(?:retry|try again|wait|backoff)\s+(?:after|for|in)\s+([0-9]+(?:\.[0-9]+)?)\s*s(?:ec(?:ond)?s?)?\b",
         re.IGNORECASE
     )
 
@@ -67,7 +76,7 @@ class RetryBackoff:
                  llm_config: Optional[Mapping[str, Any]] = None,
                  default_llm_config: Optional[Mapping[str, Any]] = None,
                  max_execution_seconds: Optional[float] = None,
-                 sensitive_logger: Optional[Any] = None) -> None:
+                 sensitive_logger: Optional[SensitiveLogger] = None) -> None:
         """
         Constructor.
 
@@ -75,7 +84,7 @@ class RetryBackoff:
         :param default_llm_config: The default_config dictionary from llm_info, if any
         :param max_execution_seconds: The overall time budget for the call, if any.
                     Backoff sleeps are capped to whatever remains of this budget.
-        :param sensitive_logger: Optional logger used to record backoff sleep durations
+        :param sensitive_logger: Optional SensitiveLogger used to record backoff sleep durations
         """
         self.logger: Logger = getLogger(self.__class__.__name__)
         self.base_delay_seconds: float = self._resolve_float_setting(
@@ -89,7 +98,7 @@ class RetryBackoff:
         )
         self.max_execution_seconds: Optional[float] = max_execution_seconds
         self.start_time: float = monotonic()
-        self.sensitive_logger: Optional[Any] = sensitive_logger
+        self.sensitive_logger: Optional[SensitiveLogger] = sensitive_logger
 
     @classmethod
     def from_runnable_context(cls,
@@ -97,7 +106,7 @@ class RetryBackoff:
                               tool_caller: Optional[ToolCaller] = None,
                               llm_config: Optional[Mapping[str, Any]] = None,
                               max_execution_seconds: Optional[float] = None,
-                              sensitive_logger: Optional[Any] = None) -> RetryBackoff:
+                              sensitive_logger: Optional[SensitiveLogger] = None) -> RetryBackoff:
         """
         Build a RetryBackoff using llm_config and llm_info default_config resolved from
         the active runnable context.
@@ -106,7 +115,7 @@ class RetryBackoff:
         :param tool_caller: The ToolCaller providing the agent tool spec, if any
         :param llm_config: The explicit llm_config for the agent, if provided
         :param max_execution_seconds: The overall execution budget for the call, if any
-        :param sensitive_logger: Optional logger used to record backoff sleep durations
+        :param sensitive_logger: Optional SensitiveLogger used to record backoff sleep durations
         :return: A configured RetryBackoff instance
         """
         effective_llm_config: Optional[Mapping[str, Any]] = llm_config
@@ -140,14 +149,14 @@ class RetryBackoff:
                                default_llm_config: Optional[Mapping[str, Any]],
                                fallback: float) -> float:
         """
-        Resolve a non-negative float setting from llm_config, then default_llm_config,
-        then fallback.
+        Resolve a finite, non-negative float setting from llm_config, then
+        default_llm_config, then fallback.
 
         :param key: The configuration key name
         :param llm_config: Per-agent/network llm_config dictionary, if any
         :param default_llm_config: Default config dictionary from llm_info, if any
         :param fallback: Built-in default value if unset or invalid
-        :return: Resolved non-negative float value
+        :return: Resolved finite non-negative float value
         """
         sources: Tuple[Optional[Mapping[str, Any]], ...] = (llm_config, default_llm_config)
         # Check higher-precedence config sources first.
@@ -171,24 +180,48 @@ class RetryBackoff:
     @staticmethod
     def parse_duration_seconds(value: Any) -> Optional[float]:
         """
-        Coerce a raw number or duration string into non-negative seconds as a float.
+        Coerce a raw number or duration string into finite, non-negative seconds as a float.
 
         :param value: The value to parse, e.g. 4.15, "4.15s", or "10"
-        :return: Float seconds if successfully parsed and non-negative, or None
+        :return: Finite non-negative float seconds if successfully parsed, or None
         """
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             parsed: float = float(value)
-            return parsed if parsed >= 0.0 else None
+            return parsed if math.isfinite(parsed) and parsed >= 0.0 else None
         if isinstance(value, str):
             clean_str: str = value.strip()
             if clean_str.endswith("s"):
                 clean_str = clean_str[:-1]
             try:
                 parsed = float(clean_str)
-                return parsed if parsed >= 0.0 else None
+                return parsed if math.isfinite(parsed) and parsed >= 0.0 else None
             except ValueError:
                 return None
         return None
+
+    @staticmethod
+    def _iter_exception_chain(error: BaseException) -> List[BaseException]:
+        """
+        Return the exception and its causal/context chain without revisiting cycles.
+
+        Providers such as langchain-google-genai wrap the underlying SDK ClientError
+        via ``raise ChatGoogleGenerativeAIError(...) from client_error``, placing
+        structured ``.details`` and HTTP response attributes on ``__cause__``.
+
+        :param error: The outermost exception
+        :return: Ordered list of unique exceptions from outermost to root cause
+        """
+        chain: List[BaseException] = []
+        visited: Set[int] = set()
+        current: Optional[BaseException] = error
+        while current is not None and id(current) not in visited:
+            visited.add(id(current))
+            chain.append(current)
+            next_error: Optional[BaseException] = current.__cause__
+            if next_error is None:
+                next_error = current.__context__
+            current = next_error
+        return chain
 
     @classmethod
     def _extract_details_retry_delay(cls, error: BaseException) -> Optional[float]:
@@ -201,50 +234,52 @@ class RetryBackoff:
         details: Any = getattr(error, "details", None)
         if not isinstance(details, dict):
             return None
-        try:
-            error_dict: Any = details.get("error", {})
-            if not isinstance(error_dict, dict):
-                return None
-            detail_items: Any = error_dict.get("details", [])
-            if not isinstance(detail_items, list):
-                return None
-            # Inspect each detail item for a retryDelay specification.
-            item: Any = None
-            for item in detail_items:
-                if isinstance(item, dict) and "retryDelay" in item:
-                    delay: Optional[float] = cls.parse_duration_seconds(item.get("retryDelay"))
-                    if delay is not None:
-                        return delay
-        # pylint: disable=broad-exception-caught
-        except Exception as malformed_details_error:
-            # Malformed details structure; log and return None so the caller falls
-            # back to the next extraction strategy instead of failing the retry.
-            getLogger(cls.__name__).warning(
-                "Could not parse retryDelay from error.details: %s",
-                malformed_details_error,
-            )
+        error_dict: Any = details.get("error", {})
+        if not isinstance(error_dict, dict):
+            return None
+        detail_items: Any = error_dict.get("details", [])
+        if not isinstance(detail_items, list):
+            return None
+        # Inspect each detail item for a retryDelay specification.
+        item: Any = None
+        for item in detail_items:
+            if isinstance(item, dict) and "retryDelay" in item:
+                delay: Optional[float] = cls.parse_duration_seconds(item.get("retryDelay"))
+                if delay is not None:
+                    return delay
         return None
 
     @classmethod
     def _extract_headers_retry_delay(cls, error: BaseException) -> Optional[float]:
         """
-        Extract retry delay from error.response.headers if present.
+        Extract retry delay from HTTP response headers on the exception if present.
+
+        Supports SDK shapes carrying headers on ``error.headers`` (e.g. OpenRouter),
+        ``error.response.headers`` (e.g. OpenAI/Anthropic httpx.Headers), or
+        ``error.raw_response.headers``.
 
         :param error: The exception to inspect
         :return: Extracted delay in seconds, or None
         """
         response: Any = getattr(error, "response", None)
-        if response is None:
-            return None
-        headers: Any = getattr(response, "headers", None)
-        # Real SDK errors carry httpx.Headers (a Mapping, not a dict subclass) here.
-        if not isinstance(headers, Mapping):
-            return None
-        retry_after: Any = headers.get("retry-after")
-        if retry_after is None:
-            retry_after = headers.get("Retry-After")
-        if retry_after is not None:
-            return cls.parse_duration_seconds(retry_after)
+        raw_response: Any = getattr(error, "raw_response", None)
+        header_candidates: Tuple[Any, ...] = (
+            getattr(error, "headers", None),
+            getattr(response, "headers", None) if response is not None else None,
+            getattr(raw_response, "headers", None) if raw_response is not None else None,
+        )
+        # Check each SDK header container (real SDKs often expose httpx.Headers, a Mapping).
+        headers: Any = None
+        for headers in header_candidates:
+            if not isinstance(headers, Mapping):
+                continue
+            retry_after: Any = headers.get("retry-after")
+            if retry_after is None:
+                retry_after = headers.get("Retry-After")
+            if retry_after is not None:
+                parsed: Optional[float] = cls.parse_duration_seconds(retry_after)
+                if parsed is not None:
+                    return parsed
         return None
 
     @classmethod
@@ -257,17 +292,14 @@ class RetryBackoff:
         """
         match: Optional[re.Match[str]] = cls.RETRY_DELAY_PATTERN.search(str(error))
         if match is not None:
-            try:
-                return float(match.group(1))
-            except ValueError:
-                return None
+            return cls.parse_duration_seconds(match.group(1))
         return None
 
     @classmethod
     def extract_server_retry_delay(cls, error: Optional[BaseException]) -> Optional[float]:
         """
         Extract a provider-suggested retry delay in seconds from structured error details,
-        HTTP headers, or exception text.
+        HTTP headers, or exception text across the exception and its cause chain.
 
         :param error: The exception to inspect for retry delay hints
         :return: Suggested retry delay in seconds, or None if no hint is found
@@ -275,15 +307,28 @@ class RetryBackoff:
         if error is None:
             return None
 
-        delay: Optional[float] = cls._extract_details_retry_delay(error)
-        if delay is not None:
-            return delay
+        chain: List[BaseException] = cls._iter_exception_chain(error)
 
-        delay = cls._extract_headers_retry_delay(error)
-        if delay is not None:
-            return delay
+        # Prefer structured Google RPC retryDelay hints first across the exception chain.
+        candidate: BaseException = error
+        for candidate in chain:
+            delay: Optional[float] = cls._extract_details_retry_delay(candidate)
+            if delay is not None:
+                return delay
 
-        return cls._extract_text_retry_delay(error)
+        # Next check HTTP Retry-After headers across the exception chain.
+        for candidate in chain:
+            delay = cls._extract_headers_retry_delay(candidate)
+            if delay is not None:
+                return delay
+
+        # Finally fall back to text pattern matching across the exception chain.
+        for candidate in chain:
+            delay = cls._extract_text_retry_delay(candidate)
+            if delay is not None:
+                return delay
+
+        return None
 
     def calculate_backoff_delay(self, attempt: int, error: Optional[BaseException] = None) -> float:
         """
@@ -300,7 +345,8 @@ class RetryBackoff:
                 return min(server_delay + random.uniform(0.5, 2.0), self.quota_cap_seconds)
 
         # Exponential backoff with full jitter: uniform(0, min(base * 2^attempt, max_delay)).
-        raw_backoff: float = self.base_delay_seconds * (2.0 ** attempt)
+        safe_attempt: int = max(0, min(attempt, self.MAX_EXPONENT_ATTEMPT))
+        raw_backoff: float = self.base_delay_seconds * (2.0 ** safe_attempt)
         capped_backoff: float = min(raw_backoff, self.max_delay_seconds)
         return random.uniform(0.0, capped_backoff)
 

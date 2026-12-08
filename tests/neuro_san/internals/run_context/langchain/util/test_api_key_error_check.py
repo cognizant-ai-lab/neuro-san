@@ -94,3 +94,17 @@ class TestApiKeyErrorCheck(TestCase):
 
         self.assertIsNotNone(hint)
         self.assertIn("OPENAI_API_KEY", hint)
+
+    def test_gemini_transient_quota_rate_limit_gets_no_guidance(self) -> None:
+        """
+        Google Gemini transient 429 RESOURCE_EXHAUSTED errors contain the generic phrase
+        "exceeded your current quota" and must return None so they are retried with backoff
+        rather than aborted with OPENAI_API_KEY guidance.
+        """
+        message: str = (
+            "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, "
+            "please check your plan and billing details. Please retry in 14s.', 'status': 'RESOURCE_EXHAUSTED'}}"
+        )
+        hint: Optional[str] = ApiKeyErrorCheck.check_for_api_key_exception(Exception(message))
+
+        self.assertIsNone(hint)

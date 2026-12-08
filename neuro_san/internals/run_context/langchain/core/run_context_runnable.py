@@ -228,7 +228,7 @@ class RunContextRunnable(NeuroSanRunnable):
 
     # pylint: disable=too-many-locals,too-many-statements
     async def invoke_agent_chain(self, inputs: Dict[str, Any], runnable_config: Dict[str, Any], max_attempts: int,
-                                 max_execution_seconds: Optional[float] = None):
+                                 max_execution_seconds: Optional[float] = None) -> None:
         """
         Set the agent in motion
 
@@ -316,7 +316,7 @@ class RunContextRunnable(NeuroSanRunnable):
                 backtrace = traceback.format_exc()
 
             if chain_result is None and attempts > 0:
-                attempt_index: int = max_attempts - attempts - 1
+                attempt_index: int = max(0, max_attempts - attempts - 1)
                 await retry_backoff.sleep_before_retry(attempt_index, exception)
 
         if chain_result is None and backtrace is not None:

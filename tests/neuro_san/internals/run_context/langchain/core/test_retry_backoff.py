@@ -71,6 +71,18 @@ class TestRetryBackoff(IsolatedAsyncioTestCase):  # pylint: disable=too-many-pub
         self.assertIsNone(RetryBackoff.parse_duration_seconds("-5s"))
         self.assertIsNone(RetryBackoff.parse_duration_seconds("-0.1"))
 
+    def test_parse_duration_seconds_rejects_non_finite_values(self) -> None:
+        """
+        parse_duration_seconds rejects inf, -inf, and nan floats or strings so sleep
+        never hangs or computes NaN.
+        """
+        self.assertIsNone(RetryBackoff.parse_duration_seconds(float("inf")))
+        self.assertIsNone(RetryBackoff.parse_duration_seconds(float("-inf")))
+        self.assertIsNone(RetryBackoff.parse_duration_seconds(float("nan")))
+        self.assertIsNone(RetryBackoff.parse_duration_seconds("inf"))
+        self.assertIsNone(RetryBackoff.parse_duration_seconds("Infinity"))
+        self.assertIsNone(RetryBackoff.parse_duration_seconds("nan"))
+
     def test_extract_server_retry_delay_from_structured_details(self) -> None:
         """
         extract_server_retry_delay extracts retryDelay from Google RPC structured details.
@@ -85,6 +97,40 @@ class TestRetryBackoff(IsolatedAsyncioTestCase):  # pylint: disable=too-many-pub
         }
         delay: Optional[float] = RetryBackoff.extract_server_retry_delay(error)
         self.assertEqual(4.25, delay)
+
+    def test_extract_server_retry_delay_walks_exception_cause_chain(self) -> None:
+        """
+        extract_server_retry_delay inspects __cause__ for wrappers like langchain-google-genai
+        that raise ChatGoogleGenerativeAIError from google.genai.errors.ClientError.
+        """
+        cause: Exception = Exception("429 RESOURCE_EXHAUSTED")
+        cause.details = {
+            "error": {
+                "details": [
+                    {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "17s"}
+                ]
+            }
+        }
+        wrapper: Exception = RuntimeError("Error calling model")
+        wrapper.__cause__ = cause
+
+        delay: Optional[float] = RetryBackoff.extract_server_retry_delay(wrapper)
+        self.assertEqual(17.0, delay)
+
+    def test_extract_server_retry_delay_from_openrouter_headers_and_raw_response(self) -> None:
+        """
+        extract_server_retry_delay reads Retry-After from direct error.headers or
+        error.raw_response.headers as exposed by OpenRouter SDK errors.
+        """
+        direct_error: Exception = Exception("Too Many Requests")
+        direct_error.headers = httpx.Headers({"Retry-After": "9"})
+        self.assertEqual(9.0, RetryBackoff.extract_server_retry_delay(direct_error))
+
+        raw_resp_error: Exception = Exception("Too Many Requests")
+        raw_response: MagicMock = MagicMock()
+        raw_response.headers = httpx.Headers({"retry-after": "11.5"})
+        raw_resp_error.raw_response = raw_response
+        self.assertEqual(11.5, RetryBackoff.extract_server_retry_delay(raw_resp_error))
 
     def test_extract_server_retry_delay_from_response_headers(self) -> None:
         """
@@ -149,6 +195,15 @@ class TestRetryBackoff(IsolatedAsyncioTestCase):  # pylint: disable=too-many-pub
             "Limit 30000, Used 30000. Please try again in 20s."
         )
         self.assertEqual(20.0, RetryBackoff.extract_server_retry_delay(error))
+
+    def test_extract_server_retry_delay_ignores_non_second_words(self) -> None:
+        """
+        RETRY_DELAY_PATTERN requires a trailing word boundary so unrelated words starting
+        with 's' (such as 'sessions', 'steps', or 'slots') do not false-match.
+        """
+        self.assertIsNone(RetryBackoff.extract_server_retry_delay(Exception("Please wait for 2 sessions.")))
+        self.assertIsNone(RetryBackoff.extract_server_retry_delay(Exception("Please retry in 5 steps.")))
+        self.assertIsNone(RetryBackoff.extract_server_retry_delay(Exception("Please try again in 10 slots.")))
 
     def test_extract_server_retry_delay_with_malformed_structures(self) -> None:
         """
@@ -249,6 +304,27 @@ class TestRetryBackoff(IsolatedAsyncioTestCase):  # pylint: disable=too-many-pub
         self.assertEqual(50.0, backoff.quota_cap_seconds)
         self.assertEqual(120.0, backoff.max_execution_seconds)
 
+    def test_from_runnable_context_explicit_llm_config_wins_and_handles_nones(self) -> None:
+        """
+        Explicit llm_config overrides agent_spec llm_config, and None inputs safely fall back
+        to built-in defaults.
+        """
+        tool_caller: MagicMock = MagicMock()
+        tool_caller.get_agent_tool_spec.return_value = {
+            "llm_config": {"retry_base_delay_seconds": 9.0}
+        }
+        backoff: RetryBackoff = RetryBackoff.from_runnable_context(
+            invocation_context=None,
+            tool_caller=tool_caller,
+            llm_config={"retry_base_delay_seconds": 4.0},
+        )
+        self.assertEqual(4.0, backoff.base_delay_seconds)
+
+        default_backoff: RetryBackoff = RetryBackoff.from_runnable_context()
+        self.assertEqual(RetryBackoff.DEFAULT_BASE_DELAY_SECONDS, default_backoff.base_delay_seconds)
+        self.assertEqual(RetryBackoff.DEFAULT_MAX_DELAY_SECONDS, default_backoff.max_delay_seconds)
+        self.assertEqual(RetryBackoff.DEFAULT_QUOTA_CAP_SECONDS, default_backoff.quota_cap_seconds)
+
     def test_calculate_backoff_delay_exponential_with_jitter(self) -> None:
         """
         calculate_backoff_delay produces full jitter exponential backoff bounded by retry_max_delay_seconds.
@@ -270,6 +346,15 @@ class TestRetryBackoff(IsolatedAsyncioTestCase):  # pylint: disable=too-many-pub
         delay_attempt_5: float = backoff.calculate_backoff_delay(5, None)
         self.assertGreaterEqual(delay_attempt_5, 0.0)
         self.assertLessEqual(delay_attempt_5, 10.0)
+
+        # Extreme and negative attempt values must not overflow or produce fractional negative powers.
+        delay_huge: float = backoff.calculate_backoff_delay(5000, None)
+        self.assertGreaterEqual(delay_huge, 0.0)
+        self.assertLessEqual(delay_huge, 10.0)
+
+        delay_negative: float = backoff.calculate_backoff_delay(-3, None)
+        self.assertGreaterEqual(delay_negative, 0.0)
+        self.assertLessEqual(delay_negative, 2.0)
 
     def test_calculate_backoff_delay_with_server_hint(self) -> None:
         """
@@ -308,11 +393,25 @@ class TestRetryBackoff(IsolatedAsyncioTestCase):  # pylint: disable=too-many-pub
         sleep_before_retry caps the sleep to the caller's remaining max_execution_seconds
         budget so backoff alone cannot push a call past its overall timeout.
         """
-        backoff: RetryBackoff = RetryBackoff(max_execution_seconds=5.0)
-        with patch.object(RetryBackoff, "calculate_backoff_delay", return_value=50.0):
-            with patch.object(RetryBackoff, "get_remaining_seconds", return_value=5.0):
+        with patch("neuro_san.internals.run_context.langchain.core.retry_backoff.monotonic",
+                   side_effect=[100.0, 105.0, 112.0]):
+            backoff: RetryBackoff = RetryBackoff(max_execution_seconds=10.0)
+            with patch.object(RetryBackoff, "calculate_backoff_delay", return_value=50.0):
+                # At t=105.0, 5.0 seconds remain in the 10.0s budget.
                 await backoff.sleep_before_retry(0, None)
                 self.mock_do_sleep.assert_awaited_once_with(5.0)
+
+                # At t=112.0, budget is exhausted (remaining == 0.0) so no sleep occurs.
+                self.mock_do_sleep.reset_mock()
+                await backoff.sleep_before_retry(1, None)
+                self.mock_do_sleep.assert_not_awaited()
+
+    def test_get_remaining_seconds_returns_none_without_budget(self) -> None:
+        """
+        get_remaining_seconds returns None when max_execution_seconds is unset.
+        """
+        backoff: RetryBackoff = RetryBackoff(max_execution_seconds=None)
+        self.assertIsNone(backoff.get_remaining_seconds())
 
     async def test_sleep_before_retry_skips_when_delay_is_zero(self) -> None:
         """

@@ -741,9 +741,22 @@ print("FACTORY_IMPORTED_WITHOUT_OPENAI")
         self.assertEqual(60.0, default_config.get("retry_max_delay_seconds"))
         self.assertEqual(60.0, default_config.get("retry_quota_cap_seconds"))
 
-        retry_keys: set[str] = {
+        retry_keys: Set[str] = {
             "retry_base_delay_seconds",
             "retry_max_delay_seconds",
             "retry_quota_cap_seconds",
         }
         self.assertTrue(retry_keys.issubset(DefaultLlmFactory.KEYS_TO_REMOVE_FOR_USER_CLASS))
+
+        # Exercise create_base_chat_model_from_user_class with retry_* keys present alongside
+        # a real LangChain model class (ChatMockLlm) to verify they are stripped before kwargs unpacking.
+        model: Any = self.factory.create_base_chat_model_from_user_class(
+            "neuro_san.test.llms.chat_mock_llm.ChatMockLlm",
+            {
+                "class": "neuro_san.test.llms.chat_mock_llm.ChatMockLlm",
+                "retry_base_delay_seconds": 0.5,
+                "retry_max_delay_seconds": 10.0,
+                "retry_quota_cap_seconds": 20.0,
+            },
+        )
+        self.assertIsNotNone(model)

@@ -143,13 +143,13 @@ class BranchActivation(CallingActivation, CallableActivation):
 
         # If there is command, combine it with assignment to be used as HumanMessage.
         command: str = self.get_command()
-        if command:
-            if assignments:
+        if command and command.strip():
+            if assignments and assignments.strip():
                 assignments = f"{assignments}\n{command}"
             else:
                 assignments = command
 
-        # When a sub-agent has neither declared parameter properties nor a command,
+        # When a sub-agent has neither non-empty parameter assignments nor a command,
         # assignments is empty. Provide a default kickoff message so providers that
         # require non-empty user content (such as Gemini) do not reject the turn.
         if not assignments or not assignments.strip():
