@@ -61,7 +61,10 @@ pydantic>=2.9.2,<3.0
 # and gpt-5.6-sol auto-routing to the Responses API, and the inferred endpoint being written onto
 # the ChatOpenAI instance). With true as the class default the explicit value wins and that
 # inference no longer decides the endpoint for the openai class.
-langchain-openai>=1.4.0,<2.0
+# Ceiling <1.8.8 (temporary): 1.8.8 sends "strict": false on every Responses API function tool
+# that sets no strict value, so an llm_config "tool_strict": null no longer leaves strict out
+# of the request as ToolStrictChatOpenAI documents.
+langchain-openai>=1.4.0,<1.8.8
 
 # Pinned explicitly (it is otherwise only a transitive dependency of langchain-openai).
 # Floor 2.45.0 matches langchain-openai's own requirement. Ceiling <3 (temporary): openai 3.0
