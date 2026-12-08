@@ -431,8 +431,9 @@ not stored server-side by default, tools are bound non-strict, and the reasoning
   calls the server rejects, and neuro-san cannot change a third-party schema. `false` sends `"strict": false` on
   every tool and keeps the behavior tools had on Chat Completions. `true` turns strict mode on for every tool;
   langchain then rewrites each schema to mark every property required and to forbid additional properties, so use
-  it only for tools whose schemas work with every argument always present. `null` sends no `strict` value and
-  lets each endpoint apply its own default. The value is written into every function tool: the coded tools and
+  it only for tools whose schemas work with every argument always present. `null` writes no value and leaves
+  `strict` to langchain-openai, which sends `"strict": false` on the Responses API and no value on Chat
+  Completions, so tools are non-strict on both. The value is written into every function tool: the coded tools and
   MCP tools langchain converts, and function definitions given in OpenAI's own tool format, unless such a
   definition names its own `strict`, which it keeps. The built-in tools of [provider_tools](./provider_tools.md)
   pass through unchanged. One exception: when a structured-output `response_format` is bound on Chat
@@ -530,11 +531,12 @@ things for llm_configs that never set `use_responses_api`:
 - Function tools carry `"strict": false`, because `tool_strict` defaults to `false`. Without it the Responses API
   tries to bind tools in strict mode and the model then fills in every optional argument. This applies on Chat
   Completions too, where OpenAI treats the value the same as a missing one, so a recorded request body that
-  includes tools changes. Set `"tool_strict": null` to get each endpoint's own default back, or `true` for strict
-  mode on every tool.
-- neuro-san now requires langchain-openai 1.4 or later (and langchain-core 1.5 or later, which it depends on).
-  Earlier langchain-openai releases sent `stop` to the Responses API and lacked the stateless reasoning replay
-  that `store: false` relies on.
+  includes tools changes. Set `"tool_strict": null` to leave `strict` out of Chat Completions requests again
+  (langchain-openai still sends `"strict": false` on the Responses API), or `true` for strict mode on every tool.
+- neuro-san now requires langchain-openai 1.8.8 or later (and langchain-core 1.9 or later, which it depends on).
+  Releases before 1.4 sent `stop` to the Responses API and lacked the stateless reasoning replay that
+  `store: false` relies on. Releases before 1.8.8 sent no `strict` value to the Responses API for
+  `"tool_strict": null`.
 - `tests/mock_llm_server/llm_info_chat_completions.hocon` is a ready-made server-wide override that pins the
   bundled test servers, and any other Chat-Completions-only gateway, back to `/chat/completions`.
 

@@ -381,7 +381,7 @@ print("FACTORY_IMPORTED_WITHOUT_OPENAI")
     def test_tool_strict_null_in_llm_config_survives_the_overlay(self) -> None:
         """
         An agent that sets "tool_strict": null gets None in its full config, not the class default of
-        false, so the chat model sends no strict value at all for it.
+        false, so the chat model writes no strict value and leaves it to langchain-openai.
         """
         config: Dict[str, Any] = {"class": "openai", "model_name": self.OPENAI_ALIAS}
         null_config: Dict[str, Any] = dict(config)
