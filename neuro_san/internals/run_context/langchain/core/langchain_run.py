@@ -16,6 +16,7 @@
 # END COPYRIGHT
 from typing import Any
 from typing import List
+from typing import Union
 
 from langchain_core.messages.base import BaseMessage
 
@@ -31,7 +32,7 @@ class LangChainRun(Run):
 
     # pylint: disable=too-many-arguments
     # pylint: disable=too-many-positional-arguments
-    def __init__(self, run_id_base: str, chat_history: List[BaseMessage], tool_name: str = None,
+    def __init__(self, run_id_base: str, chat_history: List[Union[BaseMessage, str]], tool_name: str = None,
                  args: Any = None, tool_message: BaseMessage = None, invocation: str = None):
         """
         Constructor
@@ -49,14 +50,14 @@ class LangChainRun(Run):
                                     None - implies chatbot
         """
         self.id: str = self._create_run_id(run_id_base, chat_history)
-        self.chat_history: List[BaseMessage] = chat_history
+        self.chat_history: List[Union[BaseMessage, str]] = chat_history
         self.tool_name: str = tool_name
         self.args: Any = args
         self.tool_message: BaseMessage = tool_message
         self.invocation: str = invocation
 
     @staticmethod
-    def _create_run_id(run_id_base: str, chat_history: List[BaseMessage]) -> str:
+    def _create_run_id(run_id_base: str, chat_history: List[Union[BaseMessage, str]]) -> str:
         """
         :return: A run id string based on the uuid in run_id_base and
                  the length of the chat history so far.
@@ -110,7 +111,7 @@ class LangChainRun(Run):
         """
         return "{ " + f"'id': '{self.id}'" + " }"
 
-    def get_chat_history(self) -> List[BaseMessage]:
+    def get_chat_history(self) -> List[Union[BaseMessage, str]]:
         """
         Get the most recent chat history.
         :return: The list of messages comprising the chat history
