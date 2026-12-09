@@ -110,7 +110,7 @@ class TestExternalAgentParsing(TestCase):  # pylint: disable=too-many-public-met
             ExternalAgentParsing.parse_external_agent("/deep/math_guy", server_port=9000)
         self.assertIsNotNone(agent_location)
         self.assertEqual(agent_location.get("host"), "localhost")
-        self.assertEqual(agent_location.get("port"), 9000)
+        self.assertEqual(agent_location.get("port"), "9000")
         self.assertEqual(agent_location.get("agent_name"), "deep/math_guy")
         self.assertEqual(agent_location.get("scheme"), "")
 
@@ -136,7 +136,7 @@ class TestExternalAgentParsing(TestCase):  # pylint: disable=too-many-public-met
             ExternalAgentParsing.parse_external_agent("https://localhost/deep/math_guy", server_port=9000)
         self.assertIsNotNone(agent_location)
         self.assertEqual(agent_location.get("host"), "localhost")
-        self.assertEqual(agent_location.get("port"), 9000)
+        self.assertEqual(agent_location.get("port"), "9000")
         self.assertEqual(agent_location.get("scheme"), "https")
 
     def test_parse_external_agent_ipv6_https_without_port_defaults_to_443(self) -> None:
@@ -214,7 +214,7 @@ class TestExternalAgentParsing(TestCase):  # pylint: disable=too-many-public-met
             ExternalAgentParsing.parse_external_agent("http:///math_guy", server_port=9000)
         self.assertIsNotNone(agent_location)
         self.assertEqual(agent_location.get("host"), "localhost")
-        self.assertEqual(agent_location.get("port"), 9000)
+        self.assertEqual(agent_location.get("port"), "9000")
 
     def test_parse_external_agent_empty_explicit_port_returns_none(self) -> None:
         """

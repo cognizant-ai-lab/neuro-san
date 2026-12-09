@@ -322,7 +322,7 @@ class ExpiringAgentNetworkStorage(AbstractReservationsStorage, AgentStorageSourc
             if overflow <= self.items_overflow_threshold:
                 return
             # Sort by access time, oldest first
-            sorted_agents: List[str] = sorted(self.access_times.items(), key=lambda item: item[1])
+            sorted_agents: List[Tuple[str, float]] = sorted(self.access_times.items(), key=lambda item: item[1])
             agent_name: str = None
             for agent_name, _ in sorted_agents[:overflow]:
                 self.remove_agent_network(agent_name)
