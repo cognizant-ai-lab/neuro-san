@@ -558,7 +558,8 @@ class TestAzureLlmPolicy(TestCase):
     def test_tool_strict_is_forwarded_to_every_tool(self) -> None:
         """
         The strict default for function tools reaches Azure requests exactly as it does for the "openai" class:
-        false and an absent key both put "strict": false on each tool, and an explicit null leaves strict out.
+        false and an absent key both put "strict": false on each tool, and an explicit null reaches the chat
+        model as None and leaves strict to langchain-openai, which sends "strict": false on the Responses API.
         """
         _, relaxed = self._build_policy({"use_responses_api": True, "tool_strict": False})
         _, absent = self._build_policy({"use_responses_api": True})
@@ -583,7 +584,7 @@ class TestAzureLlmPolicy(TestCase):
         self.assertIs(absent.tool_strict, False)
         self.assertIs(absent_payload.get("tools")[0].get("strict"), False)
         self.assertIsNone(nulled.tool_strict)
-        self.assertNotIn("strict", nulled_payload.get("tools")[0])
+        self.assertIs(nulled_payload.get("tools")[0].get("strict"), False)
 
     # ---- On the wire ----------------------------------------------------------------------------
 

@@ -233,7 +233,7 @@ class OpenAILlmPolicy(LlmPolicy):
             # key is absent. It is not a ChatOpenAI constructor argument: ToolStrictChatOpenAI applies
             # it in bind_tools(), which is where langchain writes strict into each tool and which
             # create_agent() calls without a strict value. An explicit null still reaches the chat
-            # model as None (send no strict, the endpoint decides), unlike false (send "strict": false).
+            # model as None (write no strict, langchain decides), unlike false (write "strict": false).
             tool_strict=config.get("tool_strict", False),
 
             # If omitted, this defaults to the global verbose value,

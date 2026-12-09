@@ -48,8 +48,8 @@ class ToolStrictChatOpenAI(ChatOpenAI):
     langchain writes strict into each tool inside bind_tools(), and create_agent() calls that
     method without a strict value for ordinary tool binding, so a default on the chat model is
     the simplest place to set it. tool_strict is the llm_config value: False sends "strict": false
-    on every tool, True sends "strict": true, None sends nothing and lets each endpoint apply its
-    own default.
+    on every tool and True sends "strict": true. None writes no value and leaves strict to
+    langchain, which sends "strict": false on the Responses API and nothing on Chat Completions.
 
     Tools reach bind_tools() in two shapes. Coded tools, MCP tools and agent tools arrive as
     langchain BaseTools, which langchain converts to OpenAI format and stamps with the value
