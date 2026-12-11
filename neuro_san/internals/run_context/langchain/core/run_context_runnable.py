@@ -47,6 +47,7 @@ from neuro_san.internals.errors.error_detector import ErrorDetector
 from neuro_san.internals.journals.journal import Journal
 from neuro_san.internals.journals.origination import Origination
 from neuro_san.internals.run_context.interfaces.tool_caller import ToolCaller
+from neuro_san.internals.run_context.langchain.core.retry_backoff import RetryBackoff
 from neuro_san.internals.run_context.langchain.core.tool_exchange_recorder import ToolExchangeRecorder
 from neuro_san.internals.run_context.langchain.journaling.journaling_callback_handler import JournalingCallbackHandler
 from neuro_san.internals.run_context.langchain.token_counting.langchain_token_counter import LangChainTokenCounter
@@ -108,6 +109,9 @@ class RunContextRunnable(NeuroSanRunnable):
     # SkipValidation makes pydantic keep this list instead of a copy.
     # None when no history is kept.
     chat_history: SkipValidation[List[BaseMessage]]
+
+    # Effective llm_config for this agent, used for retry backoff settings.
+    llm_config: Optional[Dict[str, Any]] = None
 
     # This guy needs to be a pydantic class and in order to have
     # a non-pydantic Journal as a member, we need to do this.
@@ -207,8 +211,9 @@ class RunContextRunnable(NeuroSanRunnable):
             # into the agent-chain task. This is what propagates the owning handler to
             # every descendant run while retaining it as the nearest active scope.
             with journaling_callback.scope():
-                await token_counter.count_tokens(self.invoke_agent_chain(inputs, runnable_config, max_attempts),
-                                                 max_execution_seconds)
+                await token_counter.count_tokens(
+                    self.invoke_agent_chain(inputs, runnable_config, max_attempts, max_execution_seconds),
+                    max_execution_seconds)
         except AsyncTimeout:
             # The token counter already wrote the final AIMessage to the journal
             # (before its token-accounting messages, to preserve message order).
@@ -222,18 +227,28 @@ class RunContextRunnable(NeuroSanRunnable):
         return inputs
 
     # pylint: disable=too-many-locals,too-many-statements
-    async def invoke_agent_chain(self, inputs: Dict[str, Any], runnable_config: Dict[str, Any], max_attempts: int):
+    async def invoke_agent_chain(self, inputs: Dict[str, Any], runnable_config: Dict[str, Any], max_attempts: int,
+                                 max_execution_seconds: Optional[float] = None) -> None:
         """
         Set the agent in motion
 
         :param inputs: The inputs to the agent_executor
         :param runnable_config: The runnable_config to send to the agent_executor
         :param max_attempts: The maximum number of attempts to make allowing for errors of any kind.
+        :param max_execution_seconds: The overall time budget for this call, if any. Retry backoff
+                    sleeps are capped to whatever remains of this budget.
         """
         chain_result: Union[Dict[str, Any], AIMessage] = None
         attempts: int = max_attempts
         exception: Exception = None
         backtrace: str = None
+        retry_backoff: RetryBackoff = RetryBackoff.from_runnable_context(
+            invocation_context=getattr(self, "invocation_context", None),
+            tool_caller=getattr(self, "tool_caller", None),
+            llm_config=self.llm_config,
+            max_execution_seconds=max_execution_seconds,
+            sensitive_logger=getattr(self, "sensitive_logger", None),
+        )
         while chain_result is None and attempts > 0:
             # Reset any backtrace from a previous attempt so that whatever is
             # logged after the loop always corresponds to the exception that
@@ -243,30 +258,25 @@ class RunContextRunnable(NeuroSanRunnable):
                 # A step that fails raises here, as it would from ainvoke().
                 chain_result: Optional[Dict[str, Any]] = await self.run_chain(inputs, runnable_config)
             except RunContextRunnable.RATE_LIMIT_ERROR_TYPES as rate_limit_error:
+                # Some providers surface non-retryable billing/quota depletion errors
+                # as HTTP 429 rate-limit exceptions. Stop retrying immediately if so.
+                chain_result = self.handle_api_key_error(rate_limit_error)
+                if chain_result is not None:
+                    exception = None
+                    backtrace = None
+                    break
                 await self.journal_retry_reason(rate_limit_error, "the LLM provider rate-limited the request")
                 attempts = attempts - 1
                 exception = rate_limit_error
             except RunContextRunnable.API_ERROR_TYPES as api_error:
                 backtrace = traceback.format_exc()
-                message: str = None
-                if not ApiKeyErrorCheck.check_for_internal_error(backtrace):
-                    # Does not look like internal LLM stack error:
-                    message = ApiKeyErrorCheck.check_for_api_key_exception(api_error)
-                if message is not None:
-                    # Construct a uniform message to return to the client
-                    # indicating that they likely have an API key problem,
-                    # rather than retrying and hitting the same error again.
+                # Construct a uniform message to return to the client
+                # indicating that they likely have an API key problem,
+                # rather than retrying and hitting the same error again.
+                chain_result = self.handle_api_key_error(api_error, backtrace)
+                if chain_result is not None:
                     exception = None
                     backtrace = None
-                    chain_result = {
-                        "output": message
-                    }
-                    # Log the error with technical details for debugging purposes,
-                    # but we are returning a more user-friendly message to the client.
-                    # get_safe_log_message() redacts pydantic ValidationError input values
-                    # so user-supplied API key material can't leak into server logs.
-                    self.logger.error("API KEY error detected: %s",
-                                      ApiKeyErrorCheck.get_safe_log_message(api_error))
                     break
                 # Continue with regular retry logic:
                 await self.journal_retry_reason(api_error, "the LLM API returned an error")
@@ -304,6 +314,10 @@ class RunContextRunnable(NeuroSanRunnable):
                 attempts = 0
                 exception = exception_error
                 backtrace = traceback.format_exc()
+
+            if chain_result is None and attempts > 0:
+                attempt_index: int = max(0, max_attempts - attempts - 1)
+                await retry_backoff.sleep_before_retry(attempt_index, exception)
 
         if chain_result is None and backtrace is not None:
             # Keep the full backtrace in the server logs only. Passing it
@@ -349,6 +363,29 @@ class RunContextRunnable(NeuroSanRunnable):
             final_state = state
             recorder.record_tool_exchange(inputs, state)
         return final_state
+
+    def handle_api_key_error(self, error: Exception, backtrace: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """
+        Check if an error relates to an API key or billing issue, logging and returning uniform output.
+
+        :param error: The exception to check
+        :param backtrace: Optional formatted traceback; internal stack errors are skipped when provided
+        :return: A dict with "output" if an API key error was detected, None otherwise
+        """
+        if backtrace is not None and ApiKeyErrorCheck.check_for_internal_error(backtrace):
+            return None
+        message: Optional[str] = ApiKeyErrorCheck.check_for_api_key_exception(error)
+        if message is not None:
+            # Log the error with technical details for debugging purposes,
+            # but return a more user-friendly message to the client.
+            # get_safe_log_message() redacts pydantic ValidationError input values
+            # so user-supplied API key material can't leak into server logs.
+            self.logger.error("API KEY error detected: %s",
+                              ApiKeyErrorCheck.get_safe_log_message(error))
+            return {
+                "output": message
+            }
+        return None
 
     async def journal_retry_reason(self, error: Exception, reason: str):
         """

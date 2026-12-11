@@ -74,7 +74,14 @@ class DefaultLlmFactory(EnvironmentConfiguration, ContextTypeLlmFactory, LangCha
                                     the model description in this class.
     """
 
-    KEYS_TO_REMOVE_FOR_USER_CLASS: ClassVar[Set[str]] = {"class", "provider_tools", "verbose"}
+    KEYS_TO_REMOVE_FOR_USER_CLASS: ClassVar[Set[str]] = {
+        "class",
+        "provider_tools",
+        "retry_base_delay_seconds",
+        "retry_max_delay_seconds",
+        "retry_quota_cap_seconds",
+        "verbose",
+    }
 
     # Lazily import specific errors from llm providers
     API_KEY_ERRORS: ClassVar[Tuple[Type[Any], ...]] = ResolverUtil.create_type_tuple([
@@ -582,7 +589,9 @@ class DefaultLlmFactory(EnvironmentConfiguration, ContextTypeLlmFactory, LangCha
             type_of_class=BaseLanguageModel
         )
 
-        # Create a copy of the config, removing "class" and "verbose".
+        # Create a copy of the config, removing neuro-san-only keys listed in
+        # KEYS_TO_REMOVE_FOR_USER_CLASS (such as "class", "verbose", "provider_tools",
+        # and retry backoff settings) before unpacking kwargs into the user class.
         # Note: "verbose" is valid for both Neuro SAN and LangChain chat models, but when specified by the user,
         # it should only apply to Neuro SAN (e.g. AgentExecutor) — not passed into the LLM constructor.
         user_config: Dict[str, Any] = {}

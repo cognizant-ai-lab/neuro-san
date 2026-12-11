@@ -347,7 +347,8 @@ You may only provide parameters that are explicitly defined for that provider's 
 Unsupported parameters will be ignored.  More precisely, any parameter that the provider's policy does not
 forward to the underlying chat model is silently dropped, with no error or warning.  This differs from the
 custom class route described in section 2 below, where unknown parameters raise an error instead.
-`provider_tools` is an exception: neuro-san consumes it while creating the agent and does not pass it to the
+`provider_tools` and the retry backoff keys (`retry_base_delay_seconds`, `retry_max_delay_seconds`,
+`retry_quota_cap_seconds`) are exceptions: neuro-san consumes them itself and does not pass them to the
 chat-model constructor.
 
 **2. For custom providers (not in `default_llm_info.hocon`)**
@@ -364,7 +365,8 @@ Everything, including the model name, is handed to that class exactly as written
 Note that this route bypasses both the provider policy and the model alias table in
 [`default_llm_info.hocon`](../neuro_san/internals/run_context/langchain/llms/default_llm_info.hocon).
 `DefaultLlmFactory` resolves the class path and constructs the class directly, passing the `llm_config`
-(minus `class` and `verbose`) to its constructor as keyword arguments. As a result:
+(minus `class`, `verbose`, `provider_tools`, and the `retry_*` backoff settings) to its constructor as
+keyword arguments. As a result:
 
 - The model must be given the way the class expects it, and as the provider's own API model name. For example
   `ChatGoogleGenerativeAI` takes `model` rather than `model_name`, and the value must be `gemini-3-flash-preview`
@@ -430,6 +432,15 @@ A "retryable" error here includes LLM provider API errors pertaining to rate lim
 and other temporary failures.  Failures which are known to be non-retryable are not re-attempted.
 These include API_KEY errors, ValueErrors from tools, and other unexpected exceptions; the idea
 being: these errors would just happen again anyway so why waste the tokens?
+
+Between retry attempts, the runtime applies exponential backoff with full jitter, honoring any server-provided
+retry hints (such as `retryDelay` or `Retry-After`). Backoff parameters can be tuned in
+[`llm_config`](#llm_config) (either at network scope, per agent, or in `default_config` of an
+[`llm_info_file`](#llm_info_file)) via `retry_base_delay_seconds` (default `1.0`),
+`retry_max_delay_seconds` (default `60.0`), and `retry_quota_cap_seconds` (default `60.0`).
+HOCON environment variable substitution (for example `${?AGENT_LLM_RETRY_BASE_DELAY_SECONDS}`) can be used in
+`llm_config` if environment-driven overrides are needed. When `max_execution_seconds` is set, backoff sleeps
+are capped so retries do not exceed the remaining execution budget.
 
 The default setting is to use 3 attempts.
 
@@ -609,6 +620,7 @@ This lets the parsing system know that the [properties](#properties) will be des
 ##### properties
 
 A dictionary whose keys each describe the name of a single argument to be used as input to an agent.
+For zero-argument tools or sub-agents, this dictionary may be empty (`{}`).
 Each key's value is a dictionary describing the single argument value itself.
 This dictionary has the following keys:
 
@@ -775,7 +787,11 @@ But if you expect an agent to use an LLM, this instructions field is a must.
 
 ### command
 
-An optional string to set an LLM-enabled agent in motion.
+An optional string to set an LLM-enabled agent in motion. When an LLM sub-agent's resolved argument
+assignments and `command` are both absent or whitespace (for example, when declaring explicit empty
+`properties: {}` or omitting all optional parameters), neuro-san provides a default kickoff message
+(`"Please proceed."`) so that downstream providers requiring non-empty user turns (such as Gemini) do not
+reject the invocation.
 
 ### tools (agents)
 

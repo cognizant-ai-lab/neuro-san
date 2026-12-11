@@ -43,6 +43,7 @@ from openai import RateLimitError
 
 from neuro_san.internals.run_context.langchain.journaling.journaling_callback_handler import JournalingCallbackHandler
 
+from neuro_san.internals.run_context.langchain.core.retry_backoff import RetryBackoff
 from neuro_san.internals.run_context.langchain.core.run_context_runnable import RunContextRunnable
 from neuro_san.message.types.agent_framework_message import AgentFrameworkMessage
 from neuro_san.message.utils.content_utils import ContentUtils
@@ -79,6 +80,14 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-ma
     as the chain streams, before the answer is journaled. ToolExchangeRecorder's
     own tests cover how the rounds are found and paired.
     """
+
+    def setUp(self) -> None:
+        """
+        Isolate tests from real backoff sleep delays.
+        """
+        sleep_patcher = patch.object(RetryBackoff, "do_sleep", new_callable=AsyncMock)
+        sleep_patcher.start()
+        self.addCleanup(sleep_patcher.stop)
 
     @staticmethod
     def _record(written: List[BaseMessage], message: BaseMessage, *_args: Any, **_kwargs: Any) -> None:
