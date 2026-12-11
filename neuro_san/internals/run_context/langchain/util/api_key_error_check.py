@@ -22,9 +22,14 @@ from typing import Optional
 
 # Dictionary with provider key env var -> strings to look for
 API_KEY_EXCEPTIONS: Dict[str, List[str]] = {
-    "OPENAI_API_KEY": ["OPENAI_API_KEY", "Incorrect API key provided"],
+    # Note: Do not match the generic phrase "exceeded your current quota" here, because
+    # Google Gemini uses that same phrasing in transient 429 RESOURCE_EXHAUSTED rate-limit
+    # errors that should be retried with backoff. OpenAI billing depletion always carries
+    # the "insufficient_quota" error code/type.
+    "OPENAI_API_KEY": ["OPENAI_API_KEY", "Incorrect API key provided", "insufficient_quota"],
     "ANTHROPIC_API_KEY": ["ANTHROPIC_API_KEY", "anthropic_api_key", "invalid x-api-key", "credit balance"],
-    "GOOGLE_API_KEY": ["Application Default Credentials", "default credentials", "Gemini: 400 API key not valid"],
+    "GOOGLE_API_KEY": ["Application Default Credentials", "default credentials", "Gemini: 400 API key not valid",
+                       "prepayment credits are depleted"],
 
     # OpenRouter surfaces a few distinct families of failures that the friendly
     # OPENROUTER_API_KEY guidance addresses (matches the
