@@ -142,11 +142,11 @@ class ExternalAgentParsing:
         if host is None or len(host) == 0:
             host = "localhost"
 
-        if host == "localhost" and port is None:
+        if host == "localhost" and port is None and server_port is not None:
             # If we are localhost and no port was specified in the url,
             # use the port that was configured for the server.
-            # If this is not set, it will default to None, which is fine.
-            port = server_port
+            # If that is not set either, the port stays None, which is fine.
+            port = str(server_port)
 
         if port is None and scheme == "https":
             # An https reference without an explicit port is expected to reach

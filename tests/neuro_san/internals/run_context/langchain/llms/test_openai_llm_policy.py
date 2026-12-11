@@ -365,16 +365,16 @@ class TestOpenAILlmPolicy(TestCase):
         self.assertIs(payload.get("tools")[0].get("strict"), False)
         self._assert_binds_to_responses_create(payload)
 
-    def test_tool_strict_null_leaves_strict_out_of_every_tool(self) -> None:
+    def test_tool_strict_null_leaves_strict_to_langchain(self) -> None:
         """
-        An explicit "tool_strict": null reaches the chat model as None, not as the False fallback, and the
-        tools then carry no strict value, exactly as a stock ChatOpenAI sends them.
+        An explicit "tool_strict": null reaches the chat model as None, not as the False fallback. The chat
+        model then writes no strict value, and langchain-openai sends "strict": false on the Responses API.
         """
         llm: ChatOpenAI = self._build_llm({"use_responses_api": True, "tool_strict": None})
         payload: Dict[str, Any] = self._request_payload_with_search_tool(llm)
 
         self.assertIsNone(llm.tool_strict)
-        self.assertNotIn("strict", payload.get("tools")[0])
+        self.assertIs(payload.get("tools")[0].get("strict"), False)
         self._assert_binds_to_responses_create(payload)
 
     def test_tool_strict_false_puts_strict_false_on_every_tool(self) -> None:

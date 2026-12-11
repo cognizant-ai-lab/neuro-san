@@ -1624,8 +1624,8 @@
                 #   true  - strict mode on every tool: langchain marks every property required and forbids extra ones,
                 #           and OpenAI guarantees the arguments match that schema. Only for tools whose schemas work
                 #           with every argument always present.
-                #   null  - send no strict value and let each endpoint apply its own default (Chat Completions
-                #           non-strict, the Responses API strict whenever the schema allows it).
+                #   null  - write no strict value and leave it to langchain-openai, which sends false on the
+                #           Responses API and nothing on Chat Completions, so tools are non-strict on both.
                 # Exception for all three: with a structured-output response_format bound on Chat Completions, OpenAI
                 # requires strict function tools next to it and langchain sets strict true on every tool (a definition
                 # that names its own strict keeps it). neuro-san's agents bind no such format, so this only affects

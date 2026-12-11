@@ -251,17 +251,26 @@ class TestToolStrictChatOpenAI(TestCase):
         # The leading None stands in for "self" because create is inspected as an unbound method.
         signature.bind(None, **payload)
 
-    def test_none_sends_no_strict_value(self) -> None:
+    def test_none_leaves_strict_to_langchain(self) -> None:
         """
-        With tool_strict None the tool definitions carry no strict key at all, on either endpoint, which
-        is what a stock ChatOpenAI sends.
+        With tool_strict None the subclass writes no strict value into the tool definitions, on either
+        endpoint, and leaves it to langchain-openai, which sends "strict": false on the Responses API and
+        no value on Chat Completions.
         """
-        for use_responses_api in (True, False):
-            with self.subTest(use_responses_api=use_responses_api):
-                llm: ToolStrictChatOpenAI = self._build_llm(None, use_responses_api)
-                bound: RunnableBinding = llm.bind_tools([self._search_tool()])
+        responses_llm: ToolStrictChatOpenAI = self._build_llm(None)
+        chat_llm: ToolStrictChatOpenAI = self._build_llm(None, use_responses_api=False)
+        responses_bound: RunnableBinding = responses_llm.bind_tools([self._search_tool()])
+        chat_bound: RunnableBinding = chat_llm.bind_tools([self._search_tool()])
+        responses_payload: Dict[str, Any] = self._request_payload(responses_bound)
+        chat_payload: Dict[str, Any] = self._request_payload(chat_bound)
 
-                self.assertNotIn("strict", self._bound_function(bound))
+        # The subclass adds nothing to the binding on either endpoint.
+        self.assertNotIn("strict", self._bound_function(responses_bound))
+        self.assertNotIn("strict", self._bound_function(chat_bound))
+        # langchain-openai fills in false for the Responses API only.
+        self.assertIs(self._payload_tool(responses_payload).get("strict"), False)
+        self.assertNotIn("strict", self._payload_tool(chat_payload).get("function"))
+        self._assert_binds_to_responses_create(responses_payload)
 
     def test_false_puts_strict_false_on_every_function_tool(self) -> None:
         """
@@ -457,7 +466,7 @@ class TestToolStrictChatOpenAI(TestCase):
         self.assertIsInstance(bound, RunnableWithFallbacks)
         self.assertIs(self._bound_function(bound.runnable).get("strict"), False)
         self.assertIs(self._bound_function(bound.fallbacks[0]).get("strict"), False)
-        # A stock ChatOpenAI fallback has no default and keeps sending nothing.
+        # A stock ChatOpenAI fallback has no tool_strict and writes no strict value.
         self.assertNotIn("strict", self._bound_function(bound.fallbacks[1]))
 
     def test_create_agent_sends_the_default_on_the_wire(self) -> None:
