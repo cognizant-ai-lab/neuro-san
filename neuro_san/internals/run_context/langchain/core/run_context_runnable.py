@@ -243,6 +243,13 @@ class RunContextRunnable(NeuroSanRunnable):
                 # A step that fails raises here, as it would from ainvoke().
                 chain_result: Optional[Dict[str, Any]] = await self.run_chain(inputs, runnable_config)
             except RunContextRunnable.RATE_LIMIT_ERROR_TYPES as rate_limit_error:
+                # Some providers surface non-retryable billing/quota depletion errors
+                # as HTTP 429 rate-limit exceptions. Stop retrying immediately if so.
+                chain_result = self.handle_api_key_error(rate_limit_error)
+                if chain_result is not None:
+                    exception = None
+                    backtrace = None
+                    break
                 await self.journal_retry_reason(rate_limit_error, "the LLM provider rate-limited the request")
                 attempts = attempts - 1
                 exception = rate_limit_error
