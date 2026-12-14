@@ -258,6 +258,9 @@ class RunContextRunnable(NeuroSanRunnable):
                 exception = rate_limit_error
             except RunContextRunnable.API_ERROR_TYPES as api_error:
                 backtrace = traceback.format_exc()
+                # Construct a uniform message to return to the client
+                # indicating that they likely have an API key problem,
+                # rather than retrying and hitting the same error again.
                 chain_result = self.handle_api_key_error(api_error, backtrace)
                 if chain_result is not None:
                     exception = None
