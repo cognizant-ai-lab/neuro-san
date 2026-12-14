@@ -364,9 +364,10 @@ class RunContextRunnable(NeuroSanRunnable):
             # so user-supplied API key material can't leak into server logs.
             self.logger.error("API KEY error detected: %s",
                               ApiKeyErrorCheck.get_safe_log_message(error))
-            return {
+            output_dict: Dict[str, Any] = {
                 "output": message
             }
+            return output_dict
         return None
 
     async def journal_retry_reason(self, error: Exception, reason: str):
