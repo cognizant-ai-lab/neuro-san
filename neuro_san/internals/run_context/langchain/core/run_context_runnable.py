@@ -345,34 +345,29 @@ class RunContextRunnable(NeuroSanRunnable):
             recorder.record_tool_exchange(inputs, state)
         return final_state
 
-    def handle_api_key_error(self, error: Exception, error_backtrace: str) -> Optional[Dict[str, Any]]:
+    def handle_api_key_error(self, error: Exception, backtrace: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """
-        Check whether an LLM provider error is an API key, credential or billing problem
-        that retrying cannot fix. If so, log it and build the chain result that carries the
-        guidance to the client.
+        Check if an error relates to an API key or billing issue, logging and returning uniform output.
 
-        :param error: The exception raised by the LLM provider
-        :param error_backtrace: The formatted traceback of the error
-        :return: A chain result whose "output" is the guidance message, or None if the
-                 error is not an API key problem and the caller should retry
+        :param error: The exception to check
+        :param backtrace: Optional formatted traceback; internal stack errors are skipped when provided
+        :return: A dict with "output" if an API key error was detected, None otherwise
         """
-        if ApiKeyErrorCheck.check_for_internal_error(error_backtrace):
-            # An internal LLM stack problem, not an API key problem.
+        if backtrace is not None and ApiKeyErrorCheck.check_for_internal_error(backtrace):
             return None
 
         message: Optional[str] = ApiKeyErrorCheck.check_for_api_key_exception(error)
-        if message is None:
-            return None
-
-        # Log the error with technical details for debugging purposes,
-        # but return a more user-friendly message to the client.
-        # get_safe_log_message() redacts pydantic ValidationError input values
-        # so user-supplied API key material can't leak into server logs.
-        self.logger.error("API KEY error detected: %s", ApiKeyErrorCheck.get_safe_log_message(error))
-        chain_result: Dict[str, Any] = {
-            "output": message
-        }
-        return chain_result
+        if message is not None:
+            # Log the error with technical details for debugging purposes,
+            # but return a more user-friendly message to the client.
+            # get_safe_log_message() redacts pydantic ValidationError input values
+            # so user-supplied API key material can't leak into server logs.
+            self.logger.error("API KEY error detected: %s",
+                              ApiKeyErrorCheck.get_safe_log_message(error))
+            return {
+                "output": message
+            }
+        return None
 
     async def journal_retry_reason(self, error: Exception, reason: str):
         """
