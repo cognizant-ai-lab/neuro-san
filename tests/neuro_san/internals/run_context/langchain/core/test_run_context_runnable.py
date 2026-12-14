@@ -466,6 +466,7 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-ma
         message: BaseMessage = None
         # Keep only the retry notices journal_retry_reason() writes.
         for message in written:
+            # Retry notices are AgentFrameworkMessages whose text starts with "Retrying:".
             if isinstance(message, AgentFrameworkMessage) and str(message.content).startswith("Retrying:"):
                 retry_texts.append(str(message.content))
         return retry_texts

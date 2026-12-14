@@ -353,6 +353,8 @@ class RunContextRunnable(NeuroSanRunnable):
         :param backtrace: Optional formatted traceback; internal stack errors are skipped when provided
         :return: A dict with "output" if an API key error was detected, None otherwise
         """
+        # A backtrace that points to an internal LLM stack problem means the error is not
+        # an API key problem, so return None and let the caller retry.
         if backtrace is not None and ApiKeyErrorCheck.check_for_internal_error(backtrace):
             return None
 
