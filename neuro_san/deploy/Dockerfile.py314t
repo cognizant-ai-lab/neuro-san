@@ -170,18 +170,15 @@ ENV PATH="${VENV_DIR}/bin:${PATH}"
 # ---------------------------------------------------------------------------
 COPY requirements.txt /build/requirements.txt
 
-# orjson (pulled in transitively via langsmith / langgraph-sdk) REFUSES TO COMPILE
-# under a free-threaded interpreter unless this opt-in build env var is set: its
-# build.rs gates free-threaded builds behind `ORJSON_BUILD_FREETHREADED` and exits
-# with "does not support free-threaded Python" otherwise. We opt in here rather than
-# patching the Rust source.
+# meteorjson (pulled in transitively via langsmith / langgraph-sdk) publishes no
+# cp314t wheels and REFUSES TO COMPILE under a free-threaded interpreter unless this
+# opt-in build env var is set: its build.rs gates free-threaded builds behind
+# `METEORJSON_BUILD_FREETHREADED` and exits with "does not support free-threaded
+# Python" otherwise. We opt in here rather than patching the Rust source.
 #
-# Caveat: this only lets orjson BUILD; orjson does not declare itself free-thread
-# safe. If you run with the GIL forced off (PYTHON_GIL=0; this image does that
-# by default in the final stage), concurrent use can data-race or crash. Audit
-# orjson (and other native deps) for actual free-thread safety before relying on
-# forced no-GIL in production.
-ENV ORJSON_BUILD_FREETHREADED=1
+# Once built, meteorjson declares itself free-thread safe, so importing it does not
+# make CPython re-enable the GIL.
+ENV METEORJSON_BUILD_FREETHREADED=1
 
 RUN uv pip install -r /build/requirements.txt \
     && python -c "import leaf_common; print('leaf imports OK')"
@@ -208,6 +205,14 @@ ENV USERNAME="neuro-san"
 ENV APP_HOME="/usr/local/${USERNAME}"
 ENV APP_SOURCE="${APP_HOME}/myapp"
 
+# The runtime user owns only its home directory and /var/log. Everything else -- the Python interpreter and
+# standard library under /opt/python, site-packages under /opt/venv and the app source -- stays owned by root,
+# so an agent that gains a file-write primitive cannot replace code that the server later imports.
+#
+# In Kubernetes, also set "readOnlyRootFilesystem: true" in the container's securityContext. That makes the
+# whole image immutable at runtime, including the home directory and /var/log, which this image cannot lock
+# down by itself. The server still needs a writable temp directory, so mount an emptyDir (medium: Memory,
+# with a sizeLimit) at /tmp. Mount further emptyDirs only where a deployment is found to need them.
 RUN \
     useradd -ms /bin/bash -d ${APP_HOME} -u 1001 ${USERNAME} \
     && mkdir -p ${APP_HOME}/.ssh \
@@ -239,6 +244,29 @@ COPY neuro_san/coded_tools ${APP_SOURCE}/coded_tools/
 COPY neuro_san ${APP_SOURCE}/neuro_san
 RUN chmod -R a+r ${APP_SOURCE}
 
+# Disable the LangChain middleware that gives an agent shell or file access to the container, since the
+# agent network chooses its root_path:
+# - ShellToolMiddleware (and its subclass ClaudeBashToolMiddleware) runs shell commands.
+#   Its module is replaced by neuro_san/deploy/disabled_shell_tool.py.
+# - FilesystemFileSearchMiddleware globs and greps files.
+#   Its module is replaced by neuro_san/deploy/disabled_file_search.py.
+# - FilesystemClaudeTextEditorMiddleware and FilesystemClaudeMemoryMiddleware create, edit, delete and rename
+#   files. Their module also holds middleware that is still used, so
+#   neuro_san/deploy/disabled_anthropic_filesystem_tools.py is appended to it instead.
+#   langchain_anthropic is optional, so this step is skipped when it is not installed.
+# neuro_san/deploy/disable_middleware.sh does the stubbing. See the files above for why the modules are stubbed
+# rather than deleted. The build fails if LangChain ever moves a module, rather than silently leaving it in place,
+# and neuro_san/deploy/check_disabled_middleware.py fails it if any of these classes can still be constructed or
+# the rest of the middleware packages no longer load.
+#
+# This matters most for a server whose agent networks come from sources you do not fully trust, such as one
+# that hosts an open agent network designer. If your server only runs agent networks you control, and is secure
+# to your own satisfaction, you may not need this.
+COPY neuro_san/deploy/disable_middleware.sh neuro_san/deploy/disabled_*.py \
+    neuro_san/deploy/check_disabled_middleware.py /tmp/disabled_middleware/
+RUN bash /tmp/disabled_middleware/disable_middleware.sh /tmp/disabled_middleware \
+    && rm --recursive --force /tmp/disabled_middleware
+
 # Set up the entry point for when the container is run
 USER ${USERNAME}
 WORKDIR ${APP_SOURCE}
@@ -260,8 +288,8 @@ ARG NEURO_SAN_VERSION
 # gets true free-threading unless overridden.
 #
 # WARNING: neuro-san loads several native extensions that do NOT declare
-# free-thread safety (e.g. orjson -- see ORJSON_BUILD_FREETHREADED above -- and
-# others). Running them with the GIL forced off means CPython emits a warning
+# free-thread safety (e.g. lxml.etree, which bs4 imports when lxml is installed).
+# Running them with the GIL forced off means CPython emits a warning
 # and proceeds WITHOUT the GIL's protection; concurrent use of a not-yet-safe
 # extension can data-race or crash. This is a deliberate choice for this image.
 #
