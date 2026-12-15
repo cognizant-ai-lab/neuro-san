@@ -68,6 +68,9 @@ class RunContextRunnable(NeuroSanRunnable):
         "openai.RateLimitError",
         "anthropic.RateLimitError",
         "google.genai._interactions.RateLimitError",
+        # langchain-google-genai raises Gemini 429s as this subclass of ChatGoogleGenerativeAIError.
+        # Listing it here gives it the rate-limit label instead of the API-error one.
+        "langchain_google_genai.chat_models.GoogleRateLimitError",
         # OpenRouter SDK rate-limit error (HTTP 429)
         "openrouter.errors.TooManyRequestsResponseError",
     ])
@@ -243,30 +246,25 @@ class RunContextRunnable(NeuroSanRunnable):
                 # A step that fails raises here, as it would from ainvoke().
                 chain_result: Optional[Dict[str, Any]] = await self.run_chain(inputs, runnable_config)
             except RunContextRunnable.RATE_LIMIT_ERROR_TYPES as rate_limit_error:
+                # Some providers surface non-retryable billing/quota depletion errors
+                # as HTTP 429 rate-limit exceptions. Stop retrying immediately if so.
+                # The traceback goes only to the check: this branch keeps no backtrace to log.
+                chain_result = self.handle_api_key_error(rate_limit_error, traceback.format_exc())
+                if chain_result is not None:
+                    exception = None
+                    break
                 await self.journal_retry_reason(rate_limit_error, "the LLM provider rate-limited the request")
                 attempts = attempts - 1
                 exception = rate_limit_error
             except RunContextRunnable.API_ERROR_TYPES as api_error:
                 backtrace = traceback.format_exc()
-                message: str = None
-                if not ApiKeyErrorCheck.check_for_internal_error(backtrace):
-                    # Does not look like internal LLM stack error:
-                    message = ApiKeyErrorCheck.check_for_api_key_exception(api_error)
-                if message is not None:
-                    # Construct a uniform message to return to the client
-                    # indicating that they likely have an API key problem,
-                    # rather than retrying and hitting the same error again.
+                # Construct a uniform message to return to the client
+                # indicating that they likely have an API key problem,
+                # rather than retrying and hitting the same error again.
+                chain_result = self.handle_api_key_error(api_error, backtrace)
+                if chain_result is not None:
                     exception = None
                     backtrace = None
-                    chain_result = {
-                        "output": message
-                    }
-                    # Log the error with technical details for debugging purposes,
-                    # but we are returning a more user-friendly message to the client.
-                    # get_safe_log_message() redacts pydantic ValidationError input values
-                    # so user-supplied API key material can't leak into server logs.
-                    self.logger.error("API KEY error detected: %s",
-                                      ApiKeyErrorCheck.get_safe_log_message(api_error))
                     break
                 # Continue with regular retry logic:
                 await self.journal_retry_reason(api_error, "the LLM API returned an error")
@@ -349,6 +347,33 @@ class RunContextRunnable(NeuroSanRunnable):
             final_state = state
             recorder.record_tool_exchange(inputs, state)
         return final_state
+
+    def handle_api_key_error(self, error: Exception, backtrace: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """
+        Check if an error relates to an API key or billing issue, logging and returning uniform output.
+
+        :param error: The exception to check
+        :param backtrace: Optional formatted traceback; internal stack errors are skipped when provided
+        :return: A dict with "output" if an API key error was detected, None otherwise
+        """
+        # A backtrace that points to an internal LLM stack problem means the error is not
+        # an API key problem, so return None and let the caller retry.
+        if backtrace is not None and ApiKeyErrorCheck.check_for_internal_error(backtrace):
+            return None
+
+        message: Optional[str] = ApiKeyErrorCheck.check_for_api_key_exception(error)
+        if message is not None:
+            # Log the error with technical details for debugging purposes,
+            # but return a more user-friendly message to the client.
+            # get_safe_log_message() redacts pydantic ValidationError input values
+            # so user-supplied API key material can't leak into server logs.
+            self.logger.error("API KEY error detected: %s",
+                              ApiKeyErrorCheck.get_safe_log_message(error))
+            output_dict: Dict[str, Any] = {
+                "output": message
+            }
+            return output_dict
+        return None
 
     async def journal_retry_reason(self, error: Exception, reason: str):
         """
