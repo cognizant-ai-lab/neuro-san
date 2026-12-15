@@ -49,7 +49,24 @@
         "use_model_name": "gpt-6.2-sol"
     },
     "gpt-astra": {
-        "use_model_name": "gpt-6.2-astra"
+        "use_model_name": "gpt-6.3-astra"
+    },
+
+    "gpt-6.3-astra": {
+        "class": "openai",
+        "model_info_url": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+        "modalities": {
+            "input": [ "text", "image", "audio" ],
+            "output": [ "text" ],
+        },
+        "capabilities": [ "tools" ],
+        "context_window_size": 1050000,
+        "max_output_tokens": 128000,
+        "knowledge_cutoff": "05/18/2026",
+        "price_per_1k_input_tokens": 0.008,
+        "price_per_1k_output_tokens": 0.040,
+        "model_launch_date": "2026-12-11",
+        "model_retirement_date": null,
     },
 
     "gpt-6.2-astra": {

@@ -69,6 +69,9 @@ class RunContextRunnable(NeuroSanRunnable):
         "openai.RateLimitError",
         "anthropic.RateLimitError",
         "google.genai._interactions.RateLimitError",
+        # langchain-google-genai raises Gemini 429s as this subclass of ChatGoogleGenerativeAIError.
+        # Listing it here gives it the rate-limit label instead of the API-error one.
+        "langchain_google_genai.chat_models.GoogleRateLimitError",
         # OpenRouter SDK rate-limit error (HTTP 429)
         "openrouter.errors.TooManyRequestsResponseError",
     ])
@@ -260,7 +263,8 @@ class RunContextRunnable(NeuroSanRunnable):
             except RunContextRunnable.RATE_LIMIT_ERROR_TYPES as rate_limit_error:
                 # Some providers surface non-retryable billing/quota depletion errors
                 # as HTTP 429 rate-limit exceptions. Stop retrying immediately if so.
-                chain_result = self.handle_api_key_error(rate_limit_error)
+                # The traceback goes only to the check: this branch keeps no backtrace to log.
+                chain_result = self.handle_api_key_error(rate_limit_error, traceback.format_exc())
                 if chain_result is not None:
                     exception = None
                     backtrace = None
@@ -372,8 +376,12 @@ class RunContextRunnable(NeuroSanRunnable):
         :param backtrace: Optional formatted traceback; internal stack errors are skipped when provided
         :return: A dict with "output" if an API key error was detected, None otherwise
         """
+        # A backtrace that points to an internal LLM stack problem means the error is not
+        # an API key problem, so return None and let the caller retry.
         if backtrace is not None and ApiKeyErrorCheck.check_for_internal_error(backtrace):
             return None
+
+
         message: Optional[str] = ApiKeyErrorCheck.check_for_api_key_exception(error)
         if message is not None:
             # Log the error with technical details for debugging purposes,
@@ -382,9 +390,12 @@ class RunContextRunnable(NeuroSanRunnable):
             # so user-supplied API key material can't leak into server logs.
             self.logger.error("API KEY error detected: %s",
                               ApiKeyErrorCheck.get_safe_log_message(error))
-            return {
+
+            output_dict: Dict[str, Any] = {
                 "output": message
             }
+            return output_dict
+
         return None
 
     async def journal_retry_reason(self, error: Exception, reason: str):

@@ -24,9 +24,10 @@ from typing import Optional
 API_KEY_EXCEPTIONS: Dict[str, List[str]] = {
     # Note: Do not match the generic phrase "exceeded your current quota" here, because
     # Google Gemini uses that same phrasing in transient 429 RESOURCE_EXHAUSTED rate-limit
-    # errors that should be retried with backoff. OpenAI billing depletion always carries
-    # the "insufficient_quota" error code/type.
-    "OPENAI_API_KEY": ["OPENAI_API_KEY", "Incorrect API key provided", "insufficient_quota"],
+    # errors that should be retried. OpenAI billing errors carry a specific code such as
+    # "credit_balance_exhausted", and their type can still be "insufficient_quota".
+    "OPENAI_API_KEY": ["OPENAI_API_KEY", "Incorrect API key provided", "insufficient_quota",
+                       "credit_balance_exhausted"],
     "ANTHROPIC_API_KEY": ["ANTHROPIC_API_KEY", "anthropic_api_key", "invalid x-api-key", "credit balance"],
     "GOOGLE_API_KEY": ["Application Default Credentials", "default credentials", "Gemini: 400 API key not valid",
                        "prepayment credits are depleted"],

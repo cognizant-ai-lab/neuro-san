@@ -26,6 +26,7 @@ from logging import Logger
 
 from langchain.agents.middleware.types import AgentMiddleware
 from langchain_core.messages import BaseMessage
+from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from leaf_common.parsers.dictionary_extractor import DictionaryExtractor
 from leaf_common.resolution.resolver_util import ResolverUtil
@@ -122,8 +123,10 @@ class MiddlewareFactory:
         # If needed, we could do some kind of kwargs dict here instead of a specific checkpointer arg for create_agent()
         checkpointer_config: Dict[str, Any] = config.get("checkpointer")
         if checkpointer_config is not None:
-            # Checkpointers come from langgraph, which is not a dependency, so any class is allowed.
-            checkpointer = self.create_class("Checkpointer", object, checkpointer_config, sly_data, index)
+            # The class comes from the agent network file and is constructed with its args, so it must be a
+            # langgraph checkpointer. Any other importable class (e.g. subprocess.Popen) is refused.
+            # langgraph is always installed, since langchain's create_agent() is built on it.
+            checkpointer = self.create_class("Checkpointer", BaseCheckpointSaver, checkpointer_config, sly_data, index)
 
         return middleware, checkpointer
 
