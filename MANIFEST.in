@@ -11,6 +11,11 @@ recursive-exclude build_scripts *
 recursive-exclude neuro_san/api/grpc/__pycache__ *
 recursive-exclude neuro_san/deploy/internal *
 include neuro_san/deploy/build.sh
+include neuro_san/deploy/check_disabled_middleware.py
+include neuro_san/deploy/disable_middleware.sh
+include neuro_san/deploy/disabled_anthropic_filesystem_tools.py
+include neuro_san/deploy/disabled_file_search.py
+include neuro_san/deploy/disabled_shell_tool.py
 include neuro_san/deploy/Dockerfile
 include neuro_san/deploy/entrypoint.sh
 include neuro_san/deploy/logging.hocon
