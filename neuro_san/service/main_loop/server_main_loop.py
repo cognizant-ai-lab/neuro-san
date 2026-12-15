@@ -306,5 +306,7 @@ class ServerMainLoop:
 if __name__ == '__main__':
     supervisor_exit_code = WorkerSupervisor.run()
     if supervisor_exit_code >= 0:
+        # A supervisor ran the workers; exit with its code. -1 means that this process
+        # is a worker or a single instance, so it runs the server itself.
         sys.exit(supervisor_exit_code)
     ServerMainLoop().main_loop()
