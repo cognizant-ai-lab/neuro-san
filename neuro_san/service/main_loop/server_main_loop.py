@@ -306,5 +306,7 @@ class ServerMainLoop:
 if __name__ == '__main__':
     supervisor_exit_code = WorkerSupervisor.run()
     if supervisor_exit_code >= 0:
+        # Unhandled exception in supervisor will get us exit code 1;
+        # in this case, our run ends right here.
         sys.exit(supervisor_exit_code)
     ServerMainLoop().main_loop()

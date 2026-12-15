@@ -196,12 +196,15 @@ class HttpServer(AgentStateListener):
                 num_workers = os.cpu_count() or 1
             self.server_context.set_worker_info(self.server_context.get_worker_id(), num_workers)
 
-        # Bind the listening socket(s). In multi-instance mode, workers bind
-        # with reuse_port=True.
+        # Bind the listening socket(s).
+        # In multi-instance mode, workers bind with reuse_port=True.
+        # For a single instance, reuse_port=False to avoid port sharing
+        # between independently started servers.
+        reuse_port: bool = num_workers > 1 and self.server_config.http_reuse_port
         sockets = tornado.netutil.bind_sockets(
             self.http_port,
             backlog=self.server_config.http_connections_backlog,
-            reuse_port=self.server_config.http_reuse_port,
+            reuse_port=reuse_port
         )
 
         worker_id: int = self.server_context.get_worker_id()

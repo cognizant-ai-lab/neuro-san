@@ -45,8 +45,8 @@ class HealthProbeServer(Startable):
     keep returning quickly even when the main loop is saturated by
     request work.
 
-    The probe server binds its port with SO_REUSEPORT, so every worker
-    process can bind the same port and the kernel distributes accepted
+    The probe server binds its port with SO_REUSEPORT in multi-instance mode only,
+    so every worker process can bind the same port and the kernel distributes accepted
     connections across them. This matches the model used for the main
     server's port (server.bind() + server.start(N)).
 
@@ -152,7 +152,11 @@ class HealthProbeServer(Startable):
         # dispatches accepted connections across them.
         server: tornado.httpserver.HTTPServer = tornado.httpserver.HTTPServer(app)
         try:
-            server.bind(self.port, reuse_port=True)
+            num_workers: int = self.server_context.get_num_workers()
+            reuse_port: bool = num_workers > 1
+            # We only reuse health probe port in multi-instance mode;
+            # for a single instance, reuse_port=False to avoid port sharing between independently started servers.
+            server.bind(self.port, reuse_port=reuse_port)
         except (OSError, ValueError, NotImplementedError) as exc:
             self.logger.error("HealthProbeServer failed to bind port %d (reuse_port=True): %s",
                               self.port, exc)
