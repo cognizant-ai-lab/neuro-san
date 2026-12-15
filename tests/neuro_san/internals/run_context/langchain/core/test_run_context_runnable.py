@@ -39,6 +39,7 @@ from langchain_core.messages.tool import ToolMessage
 from langchain_core.outputs import LLMResult
 from langchain_core.outputs.chat_generation import ChatGeneration
 from langchain_core.utils.utils import LC_AUTO_PREFIX
+from langchain_google_genai.chat_models import GoogleRateLimitError
 from openai import RateLimitError
 
 from neuro_san.internals.run_context.langchain.journaling.journaling_callback_handler import JournalingCallbackHandler
@@ -367,6 +368,108 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-ma
         self.assertIn("rate limited", final.content)
         # ...so the stale KeyError traceback from attempt 1 must not be logged.
         self.assertFalse(self._logged_traceback(sensitive_logger))
+
+    async def test_invoke_agent_chain_stops_on_openai_insufficient_quota(self):
+        """
+        An OpenAI 429 with insufficient_quota reaches the API key check from the
+        rate-limit branch: the loop stops after one attempt with OPENAI_API_KEY guidance.
+        """
+        request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        response = httpx.Response(429, request=request)
+        quota_error = RateLimitError("Error code: 429 - {'error': {'message': 'You exceeded your current quota', "
+                                     "'type': 'insufficient_quota', 'code': 'insufficient_quota'}}",
+                                     response=response, body=None)
+
+        written, astream = await self._invoke_with_errors(quota_error, quota_error)
+
+        self.assertEqual(astream.call_count, 1)
+        self.assertIn("OPENAI_API_KEY", written[-1].content)
+        self.assertEqual(self._retry_messages(written), [])
+
+    async def test_invoke_agent_chain_stops_on_gemini_prepayment_depleted(self):
+        """
+        A Gemini GoogleRateLimitError for depleted prepayment credits goes to the rate-limit
+        branch, which still runs the API key check and stops with GOOGLE_API_KEY guidance.
+        """
+        depleted = GoogleRateLimitError("429 Your prepayment credits are depleted. Please top up your balance.")
+
+        written, astream = await self._invoke_with_errors(depleted, depleted)
+
+        self.assertEqual(astream.call_count, 1)
+        self.assertIn("GOOGLE_API_KEY", written[-1].content)
+        self.assertEqual(self._retry_messages(written), [])
+
+    async def test_invoke_agent_chain_retries_gemini_rate_limit_as_rate_limit(self):
+        """
+        A transient Gemini GoogleRateLimitError is retried and journaled with the
+        rate-limit reason, not the generic API-error reason.
+        """
+        transient = GoogleRateLimitError("429 RESOURCE_EXHAUSTED. You exceeded your current quota. "
+                                         "Please retry in 14s.")
+
+        written, astream = await self._invoke_with_errors(transient, transient)
+
+        self.assertEqual(astream.call_count, 2)
+        retry_texts: List[str] = self._retry_messages(written)
+        self.assertEqual(len(retry_texts), 2)
+        text: str = None
+        # Every retry notice carries the rate-limit reason.
+        for text in retry_texts:
+            self.assertIn("the LLM provider rate-limited the request", text)
+
+    @staticmethod
+    async def _invoke_with_errors(*errors: Exception) -> Tuple[List[BaseMessage], MagicMock]:
+        """
+        Run invoke_agent_chain with one attempt per given error, each attempt's stream raising it.
+
+        :param errors: The exceptions the successive attempts raise
+        :return: The messages the journal received and the agent_chain.astream mock
+        """
+        written: List[BaseMessage] = []
+        mock_journal = MagicMock()
+        mock_journal.write_message = AsyncMock(side_effect=partial(TestRunContextRunnable._record, written))
+        sensitive_logger = MagicMock()
+        sensitive_logger.should_log = MagicMock(return_value=True)
+
+        streams: List[AsyncIterator[Any]] = []
+        error: Exception = None
+        # Give each attempt its own stream that raises the matching error.
+        for error in errors:
+            streams.append(RunContextRunnableTestHelpers.state_stream(error))
+        agent_chain = MagicMock()
+        agent_chain.astream = MagicMock(side_effect=streams)
+
+        error_detector = MagicMock()
+        error_detector.handle_error = MagicMock(side_effect=RunContextRunnableTestHelpers.passthrough)
+
+        runnable = RunContextRunnable.model_construct(
+            journal=mock_journal,
+            sensitive_logger=sensitive_logger,
+            agent_chain=agent_chain,
+            error_detector=error_detector,
+            logger=MagicMock(),
+            chat_history=None,
+        )
+
+        await runnable.invoke_agent_chain(inputs={}, runnable_config={}, max_attempts=len(errors))
+        return written, agent_chain.astream
+
+    @staticmethod
+    def _retry_messages(written: List[BaseMessage]) -> List[str]:
+        """
+        Collect the retry notices among the journaled messages.
+
+        :param written: The messages the journal received
+        :return: The content of every AgentFrameworkMessage retry notice, in order
+        """
+        retry_texts: List[str] = []
+        message: BaseMessage = None
+        # Keep only the retry notices journal_retry_reason() writes.
+        for message in written:
+            # Retry notices are AgentFrameworkMessages whose text starts with "Retrying:".
+            if isinstance(message, AgentFrameworkMessage) and str(message.content).startswith("Retrying:"):
+                retry_texts.append(str(message.content))
+        return retry_texts
 
     @staticmethod
     def _make_invoking_runnable(chain_result: Any,
