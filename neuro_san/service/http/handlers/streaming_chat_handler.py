@@ -84,7 +84,6 @@ class StreamingChatHandler(BaseRequestHandler):
 
     # pylint: disable=too-many-statements
     # pylint: disable=too-many-branches
-    # pylint: disable=too-many-locals
     async def post(self, agent_name: str):
         """
         Implementation of POST request handler for streaming chat API call.

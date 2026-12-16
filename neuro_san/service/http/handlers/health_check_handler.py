@@ -35,7 +35,6 @@ class HealthCheckHandler(RequestHandler):
     """
 
     # pylint: disable=attribute-defined-outside-init
-    # pylint: disable=too-many-positional-arguments,too-many-arguments
     def initialize(self,
                    forwarded_request_metadata: List[str],
                    server_status: ServerStatus,

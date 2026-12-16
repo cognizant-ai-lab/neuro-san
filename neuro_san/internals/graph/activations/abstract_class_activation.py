@@ -70,7 +70,6 @@ class AbstractClassActivation(AbstractCallableActivation):
     - ToolboxActivation: looks up the class reference from a predefined toolbox.
     """
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def __init__(self, parent_run_context: RunContext,
                  factory: AgentToolFactory,
                  args: Dict[str, Any],
@@ -205,7 +204,6 @@ class AbstractClassActivation(AbstractCallableActivation):
 
         return message
 
-    # pylint: disable=too-many-locals
     def resolve_class(self, class_name: str, module_name: str):
         """
         Resolve the class by trying progressively higher levels in the agent network hierarchy

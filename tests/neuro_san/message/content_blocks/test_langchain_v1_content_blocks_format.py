@@ -29,7 +29,6 @@ from neuro_san.message.content_blocks.langchain_v1_content_blocks_format import 
 from tests.neuro_san.message.content_fixtures import ContentFixtures
 
 
-# pylint: disable=too-many-public-methods
 class TestLangchainV1ContentBlocksFormat(TestCase):
     """
     Tests for the langchain_v1 content_blocks format: which values count as

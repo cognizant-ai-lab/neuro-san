@@ -45,7 +45,7 @@ class McpServiceAgentSession(AbstractHttpServiceAgentSession, AgentSession):
     """
     MCP_PROTOCOL_VERSION: str = "MCP-Protocol-Version"
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments, too-many-locals
+    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def __init__(self, host: str = None,
                  port: str = None,
                  timeout_in_seconds: int = 30,

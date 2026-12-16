@@ -49,7 +49,6 @@ class UpstreamClient:
     # time out under a load test. Default higher so concurrent recording works.
     DEFAULT_MAX_CLIENTS: int = 100
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def __init__(
         self,
         base_url: str,
@@ -151,7 +150,6 @@ class UpstreamClient:
             streaming_callback=on_chunk, header_callback=on_header)
         return await self.client.fetch(request, raise_error=False)
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def _build_request(
         self,
         path: str,

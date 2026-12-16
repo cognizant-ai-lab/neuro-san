@@ -40,12 +40,10 @@ from neuro_san.service.utils.server_status import ServerStatus
 from neuro_san.service.utils.mcp_server_context import McpServerContext
 
 
-# pylint: disable=too-many-instance-attributes
 class ServerContext(ServerContextLite):
     """
     Class that contains global-ish state for each instance of a server.
     """
-    # pylint: disable=too-many-public-methods
 
     def __init__(self):
         """

@@ -64,7 +64,6 @@ class ToolStrictChatOpenAI(ChatOpenAI):
     # The signature mirrors ChatOpenAI.bind_tools() so that every caller argument keeps its name.
     # The Runnable return annotation is load-bearing: RunnableWithFallbacks forwards a method to
     # the fallback models only when its return type is a Runnable.
-    # pylint: disable=too-many-arguments
     @override
     def bind_tools(
         self,

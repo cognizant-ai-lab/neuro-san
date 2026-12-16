@@ -46,7 +46,6 @@ class AsyncDirectAgentSession(AsyncAgentSession):
 
     LOG_AGENT_NETWORK_USAGE: bool = True
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def __init__(self,
                  agent_network: AgentNetwork,
                  invocation_context: Optional[SessionInvocationContext],
@@ -158,7 +157,7 @@ class AsyncDirectAgentSession(AsyncAgentSession):
 
         return response_dict
 
-    # pylint: disable=too-many-locals,too-many-statements,too-many-branches
+    # pylint: disable=too-many-statements
     async def streaming_chat(self, request_dict: Dict[str, Any]) -> AsyncGenerator[Dict[str, Any], None]:
         """
         :param request_dict: A dictionary version of the ChatRequest

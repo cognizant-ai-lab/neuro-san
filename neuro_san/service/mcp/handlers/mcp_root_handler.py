@@ -46,8 +46,6 @@ class McpRootHandler(BaseRequestHandler):
     all MCP requests are handled by this class.
     """
     # pylint: disable=attribute-defined-outside-init
-    # pylint: disable=too-many-arguments
-    # pylint: disable=too-many-positional-arguments
     def initialize(self, **kwargs):
         """
         This method is called by Tornado framework to allow
@@ -80,7 +78,6 @@ class McpRootHandler(BaseRequestHandler):
         Implementation of the top-level POST request handler for MCP call.
         """
         # pylint: disable=too-many-locals
-        # pylint: disable=too-many-branches
         # pylint: disable=too-many-statements
 
         metadata: Dict[str, Any] = self.get_metadata()

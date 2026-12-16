@@ -55,14 +55,12 @@ DO_NOT_LOG_REQUESTS = [
 ]
 
 
-# pylint: disable=too-many-instance-attributes
 class AsyncAgentService:
     """
     A base implementation of the Neuro-San Async Agent Service,
     independent of target transport protocol.
     """
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def __init__(self,
                  request_logger: EventLoopLogger,
                  security_cfg: Dict[str, Any],
@@ -236,7 +234,6 @@ class AsyncAgentService:
         self.request_counter.decrement()
         return response_dict
 
-    # pylint: disable=too-many-locals
     async def streaming_chat(self, request_dict: Dict[str, Any],
                              request_metadata: Dict[str, Any]) \
             -> AsyncGenerator[Dict[str, Any], None]:

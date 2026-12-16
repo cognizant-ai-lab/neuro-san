@@ -41,4 +41,25 @@ disable=
     too-few-public-methods,
 
 [DESIGN]
+# Thresholds are calibrated to the repo so that inline disables mark only real outliers.
+
+# Default: 7
 max-parents=10
+
+# Default: 5
+max-args=7
+
+# Default: 5
+max-positional-arguments=7
+
+# Default: 15
+max-locals=20
+
+# Default: 20. Set high for TestCase classes, which hold one test method per case.
+max-public-methods=34
+
+# Default: 7
+max-attributes=13
+
+# Default: 12
+max-branches=15

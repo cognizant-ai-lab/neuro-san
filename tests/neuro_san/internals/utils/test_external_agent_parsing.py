@@ -21,7 +21,7 @@ from unittest import TestCase
 from neuro_san.internals.utils.external_agent_parsing import ExternalAgentParsing
 
 
-class TestExternalAgentParsing(TestCase):  # pylint: disable=too-many-public-methods
+class TestExternalAgentParsing(TestCase):
     """
     Unit tests for ExternalAgentParsing class.
     """

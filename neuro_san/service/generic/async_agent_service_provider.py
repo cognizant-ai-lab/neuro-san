@@ -28,14 +28,12 @@ from neuro_san.service.generic.async_agent_service import AsyncAgentService
 from neuro_san.service.generic.agent_server_logging import AgentServerLogging
 
 
-# pylint: disable=too-many-instance-attributes
 class AsyncAgentServiceProvider:
     """
     Class providing lazy construction of AsyncAgentService instance
     with given constructor parameters.
     """
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def __init__(self,
                  request_logger: EventLoopLogger,
                  security_cfg: Dict[str, Any],

@@ -67,7 +67,6 @@ class OutputValidator:
             counts[status] = counts.get(status, 0) + 1
         return counts
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def log_stage_results(self, actual_requests: int, counts: Dict[str, Any], elapsed_seconds: float,
                           timeout_seconds: float, idle_timeout_seconds: float, show_counts: bool = True) -> None:
         """

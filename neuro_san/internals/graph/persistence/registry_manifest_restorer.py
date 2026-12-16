@@ -341,7 +341,6 @@ class RegistryManifestRestorer(Restorer):
 
         return executor_factory
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     @staticmethod
     def read_one_agent_network(
                 manifest_key: str,
