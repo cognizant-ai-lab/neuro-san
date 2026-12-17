@@ -179,8 +179,14 @@ class NetworkCopyMiddleware(AgentMiddleware):
 
         :param agent_name: Agent name (with or without .hocon suffix)
         :return: The restored AgentNetwork, or None if not found
+                or if the name points outside of the registries directory
         """
         hocon_name: str = f"{agent_name}.hocon"
-        copy_file: str = REGISTRIES_DIR.get_file_in_basis(hocon_name)
+        try:
+            copy_file: str = REGISTRIES_DIR.get_file_in_basis(hocon_name)
+        except ValueError as path_error:
+            # The agent name tried to point outside of the registries directory.
+            self.logger.error("Rejected agent name %s: %s", agent_name, path_error)
+            return None
         restorer = AgentNetworkRestorer()
         return restorer.restore(file_reference=copy_file)
