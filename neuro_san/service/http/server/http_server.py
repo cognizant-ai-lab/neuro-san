@@ -461,6 +461,7 @@ class HttpServer(AgentStateListener):
         handlers.append(("/healthz", HealthCheckHandler, ready_request_initialize_data))
         handlers.append(("/readyz", HealthCheckHandler, ready_request_initialize_data))
         handlers.append(("/livez", HealthCheckHandler, live_request_initialize_data))
+        handlers.append(("/api/v1/healthz", HealthCheckHandler, ready_request_initialize_data))
 
         # Setup handler for profiler control
         handlers.append(("/profiler", ProfilerControlHandler))
