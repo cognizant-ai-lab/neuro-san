@@ -39,7 +39,7 @@ from neuro_san.session.async_http_service_agent_session import AsyncHttpServiceA
 from neuro_san.session.external_agent_session_factory import ExternalAgentSessionFactory
 
 
-class TestExternalAgentSessionFactory(IsolatedAsyncioTestCase):  # pylint: disable=too-many-public-methods
+class TestExternalAgentSessionFactory(IsolatedAsyncioTestCase):
     """
     Unit tests for ExternalAgentSessionFactory class.
 

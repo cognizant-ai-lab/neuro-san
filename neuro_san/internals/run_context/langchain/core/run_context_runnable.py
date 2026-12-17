@@ -224,7 +224,7 @@ class RunContextRunnable(NeuroSanRunnable):
 
         return inputs
 
-    # pylint: disable=too-many-locals,too-many-statements
+    # pylint: disable=too-many-statements
     async def invoke_agent_chain(self, inputs: Dict[str, Any], runnable_config: Dict[str, Any], max_attempts: int):
         """
         Set the agent in motion

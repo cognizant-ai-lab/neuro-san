@@ -85,7 +85,6 @@ class CyclesNetworkValidator(AbstractNetworkValidator):
         # Step 4: Return all agents that were found to be part of cycles
         return cyclical_agents
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def dfs_cycle_detection(self, name_to_spec: Dict[str, Any], agent: str,
                             path: List[str], state: Dict[str, GraphVisitationState],
                             cyclical_agents: Set[str]):

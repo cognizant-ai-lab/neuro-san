@@ -29,7 +29,6 @@ DEFAULT_HEALTH_PROBE_PORT: int = 8081
 
 
 # The server configuration intentionally aggregates all HTTP listener settings.
-# pylint: disable=too-many-instance-attributes
 class HttpServerConfig:
     """
     Class aggregating Tornado http server run-time configuration parameters.

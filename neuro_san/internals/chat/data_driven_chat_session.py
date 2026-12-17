@@ -51,7 +51,6 @@ from neuro_san.message.types.base_message_dictionary_converter import BaseMessag
 from neuro_san.message.utils.sly_data_redactor import SlyDataRedactor
 
 
-# pylint: disable=too-many-instance-attributes
 class DataDrivenChatSession(RunTarget, LingeringResource):
     """
     ChatSession implementation that consolidates policy
@@ -128,7 +127,6 @@ class DataDrivenChatSession(RunTarget, LingeringResource):
 
         await self.front_man.create_any_resources()
 
-    # pylint: disable=too-many-locals
     async def streaming_chat(self, user_input: str,
                              invocation_context: InvocationContext,
                              sly_data: Dict[str, Any] = None,

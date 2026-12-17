@@ -42,7 +42,6 @@ from neuro_san.service.utils.server_context import ServerContext
 from neuro_san.service.http.logging.http_logger import HttpLogger
 
 
-# pylint: disable=too-many-instance-attributes
 # One attribute per injected service setting, plus the request and worker ids.
 class BaseRequestHandler(RequestHandler):
     """

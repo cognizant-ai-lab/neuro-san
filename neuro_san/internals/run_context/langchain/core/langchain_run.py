@@ -30,8 +30,6 @@ class LangChainRun(Run):
     A LangChain implementation of a Run.
     """
 
-    # pylint: disable=too-many-arguments
-    # pylint: disable=too-many-positional-arguments
     def __init__(self, run_id_base: str, chat_history: List[Union[BaseMessage, str]], tool_name: str = None,
                  args: Any = None, tool_message: BaseMessage = None, invocation: str = None):
         """

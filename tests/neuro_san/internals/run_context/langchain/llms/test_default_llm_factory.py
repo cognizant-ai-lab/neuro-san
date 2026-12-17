@@ -14,7 +14,6 @@
 #
 # END COPYRIGHT
 # One test class per source class is the repo convention, so the test count grows with the class.
-# pylint: disable=too-many-public-methods
 
 import asyncio
 import os

@@ -110,8 +110,6 @@ class McpToolsProcessor:
                  or json dictionary with error message in MCP format.
         """
         # pylint: disable=too-many-locals
-        # pylint: disable=too-many-arguments
-        # pylint: disable=too-many-positional-arguments
 
         # Clients address the tool by its advertised name (e.g. "deep__math_guy"),
         # but the authorizer and the service table are keyed by network name

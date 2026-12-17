@@ -34,8 +34,6 @@ class ConcreteClassActivation(AbstractClassActivation):
     """
     Concrete AbstractClassActivation for tests. Its class reference comes from the constructor.
     """
-    # pylint: disable=too-many-arguments
-    # pylint: disable=too-many-positional-arguments
     def __init__(self, parent_run_context: RunContext,
                  factory: AgentToolFactory,
                  args: Dict[str, Any],

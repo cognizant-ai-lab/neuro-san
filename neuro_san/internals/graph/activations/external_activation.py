@@ -50,14 +50,12 @@ from neuro_san.message.types.chat_message_type import ChatMessageType
 from neuro_san.message.utils.sly_data_redactor import SlyDataRedactor
 
 
-# pylint: disable=too-many-instance-attributes
 class ExternalActivation(AbstractCallableActivation):
     """
     CallableActivation implementation that handles using a service to call
     another agent hierarchy as a tool.
     """
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def __init__(self, parent_run_context: RunContext,
                  factory: AgentToolFactory,
                  agent_url: str,
@@ -141,7 +139,6 @@ class ExternalActivation(AbstractCallableActivation):
         """
         return self.agent_url
 
-    # pylint: disable=too-many-locals
     async def build(self) -> BaseMessage:
         """
         Main entry point to the class.

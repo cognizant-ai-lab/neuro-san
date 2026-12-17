@@ -211,7 +211,6 @@ Then use:
             return max_requests
         return sum(stages) * num_rounds
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def confirm_cost(self, stages: List[int], total_cap_requests: int, runner: TrafficRunner,
                      output_dir: Optional[str] = None,
                      stale_log_age_minutes: Optional[int] = None) -> Optional[Dict[str, Any]]:

@@ -117,7 +117,7 @@ class WorkerSupervisor:
                     pass
 
     @classmethod
-    def run(cls) -> int:  # pylint: disable=too-many-branches
+    def run(cls) -> int:
         """
         Start fresh worker processes instead of forking this process.
 
