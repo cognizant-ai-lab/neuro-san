@@ -1,0 +1,140 @@
+
+# Copyright © 2023-2026 Cognizant Technology Solutions Corp, www.cognizant.com.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# END COPYRIGHT
+
+from typing import Dict
+from typing import Tuple
+
+import unittest
+
+from neuro_san.service.http.cors.cors_policy import CorsPolicy
+
+
+class TestCorsPolicy(unittest.TestCase):
+    """
+    Which origins the policy admits, and the headers it builds for them.
+    """
+
+    CONSOLE: str = "https://console.example.com"
+
+    OTHER: str = "https://elsewhere.example.com"
+
+    METHODS: Tuple[str, ...] = ("GET", "POST", "OPTIONS")
+
+    HEADERS: str = "Content-Type, Transfer-Encoding"
+
+    def test_a_policy_with_no_origins_admits_nothing(self):
+        """A service that names no origin is left as the same-origin rule has it."""
+        policy: CorsPolicy = CorsPolicy()
+        self.assertFalse(policy.is_enabled())
+        self.assertFalse(policy.allows(self.CONSOLE))
+        self.assertEqual({}, policy.response_headers(self.CONSOLE))
+        self.assertEqual({}, policy.preflight_headers(self.CONSOLE, self.METHODS, self.HEADERS))
+
+    def test_only_a_named_origin_is_admitted(self):
+        """Every page but the named one stays refused, which is the point."""
+        policy: CorsPolicy = CorsPolicy([self.CONSOLE])
+        self.assertTrue(policy.allows(self.CONSOLE))
+        self.assertFalse(policy.allows(self.OTHER))
+        self.assertEqual({}, policy.response_headers(self.OTHER))
+
+    def test_a_named_origin_is_echoed_with_vary(self):
+        """An answer that differs by origin has to tell caches so."""
+        policy: CorsPolicy = CorsPolicy([self.CONSOLE])
+        headers: Dict[str, str] = policy.response_headers(self.CONSOLE)
+        self.assertEqual(self.CONSOLE, headers.get("Access-Control-Allow-Origin"))
+        self.assertEqual("Origin", headers.get("Vary"))
+
+    def test_the_wildcard_admits_every_origin_without_vary(self):
+        """One answer suits every origin, so there is nothing to vary on."""
+        policy: CorsPolicy = CorsPolicy([CorsPolicy.WILDCARD])
+        headers: Dict[str, str] = policy.response_headers(self.OTHER)
+        self.assertEqual(CorsPolicy.WILDCARD, headers.get("Access-Control-Allow-Origin"))
+        self.assertIsNone(headers.get("Vary"))
+
+    def test_a_caller_with_no_origin_header_is_not_admitted(self):
+        """A neuro-san process, a client library and a script send no Origin and
+        need no permission header. The wildcard must not put one on their answers
+        either, which is the case the named list would not catch."""
+        policy: CorsPolicy = CorsPolicy([self.CONSOLE])
+        self.assertFalse(policy.allows(""))
+        self.assertEqual({}, policy.response_headers(""))
+        wildcard: CorsPolicy = CorsPolicy([CorsPolicy.WILDCARD])
+        self.assertFalse(wildcard.allows(""))
+        self.assertEqual({}, wildcard.response_headers(""))
+
+    def test_an_origin_is_matched_whatever_its_case_or_trailing_slash(self):
+        """An operator writes an origin by hand; a browser does not."""
+        policy: CorsPolicy = CorsPolicy(["HTTPS://Console.Example.com/"])
+        self.assertTrue(policy.allows(self.CONSOLE))
+
+    def test_the_default_port_names_the_same_origin(self):
+        """A browser leaves the scheme's default port out of the Origin header."""
+        https_policy: CorsPolicy = CorsPolicy(["https://alpha.example:443"])
+        self.assertTrue(https_policy.allows("https://alpha.example"))
+        http_policy: CorsPolicy = CorsPolicy(["http://beta.example:80"])
+        self.assertTrue(http_policy.allows("http://beta.example"))
+
+    def test_a_port_that_is_not_the_default_is_part_of_the_origin(self):
+        """Two services on one host are two origins."""
+        policy: CorsPolicy = CorsPolicy(["http://localhost:8080"])
+        self.assertTrue(policy.allows("http://localhost:8080"))
+        self.assertFalse(policy.allows("http://localhost:8081"))
+
+    def test_origins_are_read_from_one_comma_separated_value(self):
+        """One setting carries the whole list, with blank entries ignored."""
+        policy: CorsPolicy = CorsPolicy.from_text(f" {self.CONSOLE} , ,{self.OTHER} ")
+        self.assertTrue(policy.allows(self.CONSOLE))
+        self.assertTrue(policy.allows(self.OTHER))
+
+    def test_an_empty_setting_admits_nothing(self):
+        """An unset or blank value leaves the service closed to browsers."""
+        self.assertFalse(CorsPolicy.from_text(None).is_enabled())
+        self.assertFalse(CorsPolicy.from_text("").is_enabled())
+        self.assertFalse(CorsPolicy.from_text("  ,  ").is_enabled())
+
+    def test_a_preflight_states_the_methods_and_headers_it_was_given(self):
+        """The agent API and the health probes support different ones, so the
+        endpoint states what it takes rather than the policy assuming."""
+        policy: CorsPolicy = CorsPolicy([self.CONSOLE])
+        headers: Dict[str, str] = policy.preflight_headers(self.CONSOLE, ("GET", "OPTIONS"), "Content-Type")
+        self.assertEqual("GET, OPTIONS", headers.get("Access-Control-Allow-Methods"))
+        self.assertEqual("Content-Type", headers.get("Access-Control-Allow-Headers"))
+
+    def test_a_preflight_is_cacheable_so_a_browser_does_not_ask_every_time(self):
+        """Without this a browser pays for a round trip before every call."""
+        policy: CorsPolicy = CorsPolicy([self.CONSOLE])
+        headers: Dict[str, str] = policy.preflight_headers(self.CONSOLE, self.METHODS, self.HEADERS)
+        self.assertEqual(str(CorsPolicy.PREFLIGHT_MAX_AGE_SECONDS), headers.get("Access-Control-Max-Age"))
+
+    def test_a_refused_origin_gets_no_preflight_permission(self):
+        """The browser then never sends the real request, because the agent API
+        takes JSON and so is always preflighted."""
+        policy: CorsPolicy = CorsPolicy([self.CONSOLE])
+        self.assertEqual({}, policy.preflight_headers(self.OTHER, self.METHODS, self.HEADERS))
+
+    def test_credentials_are_never_allowed(self):
+        """The service holds no cookie or session, and the wildcard would be
+        refused by every browser if they were."""
+        policy: CorsPolicy = CorsPolicy([self.CONSOLE])
+        ordinary: Dict[str, str] = policy.response_headers(self.CONSOLE)
+        preflight: Dict[str, str] = policy.preflight_headers(self.CONSOLE, self.METHODS, self.HEADERS)
+        self.assertIsNone(ordinary.get("Access-Control-Allow-Credentials"))
+        self.assertIsNone(preflight.get("Access-Control-Allow-Credentials"))
+
+
+if __name__ == "__main__":
+    unittest.main()

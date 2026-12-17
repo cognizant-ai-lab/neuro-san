@@ -112,8 +112,12 @@ DEFAULT_CONFIG: Dict[str, Any] = {
 
         # The HTTP listener.
         "http": {
-            # Any value enables
+            # Deprecated: any value admits every origin. Prefer the named list below.
             "AGENT_ALLOW_CORS_HEADERS": None,
+            # Comma separated origins a browser page may call this service from.
+            # None admits none, which is what a service with no caller
+            # authentication should do until an operator names a page.
+            "AGENT_ALLOW_CORS_ORIGINS": None,
             # None falls back to HttpServerConfig.http_probe_port
             "AGENT_HEALTH_PROBE_PORT": None,
             "AGENT_HTTP_CONNECTIONS_BACKLOG": "128",
