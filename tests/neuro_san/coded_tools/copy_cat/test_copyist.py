@@ -21,6 +21,7 @@ from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
+from neuro_san import REGISTRIES_DIR
 from neuro_san.coded_tools.copy_cat.copyist import Copyist
 from neuro_san.internals.graph.persistence.agent_network_restorer import AgentNetworkRestorer
 from neuro_san.internals.reservations.reservation_util import ReservationUtil
@@ -30,6 +31,26 @@ class TestCopyist(IsolatedAsyncioTestCase):
     """
     Tests that Copyist rejects agent names that point outside of the registries directory.
     """
+
+    async def test_rejected_agent_name_returns_message(self) -> None:
+        """
+        A ValueError from get_file_in_basis() gives a message,
+        and no file is read and no reservation is made.
+        The ValueError is simulated, so this test does not depend on the leaf-common version.
+        """
+        restore: MagicMock = MagicMock()
+        wait_for_one: AsyncMock = AsyncMock()
+        with (
+            patch.object(REGISTRIES_DIR, "get_file_in_basis", side_effect=ValueError("not under basis")),
+            patch.object(AgentNetworkRestorer, "restore", new=restore),
+            patch.object(ReservationUtil, "wait_for_one", new=wait_for_one),
+            self.assertLogs("Copyist", level="ERROR"),
+        ):
+            result: str = await Copyist().async_invoke({"agent_name": "../outside"}, {})
+
+        self.assertEqual(result, "Agent ../outside.hocon is not in the registries directory.")
+        self.assertEqual(restore.call_count, 0)
+        self.assertEqual(wait_for_one.await_count, 0)
 
     async def test_agent_name_outside_registries_is_rejected(self) -> None:
         """
