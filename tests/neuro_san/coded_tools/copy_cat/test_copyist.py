@@ -15,6 +15,7 @@
 #
 # END COPYRIGHT
 
+from typing import List
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
@@ -28,16 +29,14 @@ from neuro_san.internals.reservations.reservation_util import ReservationUtil
 
 class TestCopyist(IsolatedAsyncioTestCase):
     """
-    Tests how Copyist handles an agent name that REGISTRIES_DIR rejects.
-
-    The rejection is simulated with a ValueError from get_file_in_basis(),
-    so these tests do not depend on the leaf-common version that is installed.
+    Tests that Copyist rejects agent names that point outside of the registries directory.
     """
 
     async def test_rejected_agent_name_returns_message(self) -> None:
         """
         A ValueError from get_file_in_basis() gives a message,
         and no file is read and no reservation is made.
+        The ValueError is simulated, so this test does not depend on the leaf-common version.
         """
         restore: MagicMock = MagicMock()
         wait_for_one: AsyncMock = AsyncMock()
@@ -58,3 +57,27 @@ class TestCopyist(IsolatedAsyncioTestCase):
         self.assertNotIn("not under basis", log_text)
         self.assertNotIn("registries directory", log_text)
         self.assertEqual(wait_for_one.await_count, 0)
+
+    async def test_agent_name_outside_registries_is_rejected(self) -> None:
+        """
+        An agent name that points outside of the registries directory gives a message,
+        and no file is read and no reservation is made.
+        """
+        bad_names: List[str] = ["../../etc/passwd", "/tmp/evil", "basic/../../outside"]
+
+        # Each bad name must be rejected before a restore or a reservation.
+        bad_name: str
+        for bad_name in bad_names:
+            with self.subTest(bad_name=bad_name):
+                restore: MagicMock = MagicMock()
+                wait_for_one: AsyncMock = AsyncMock()
+                with (
+                    patch.object(AgentNetworkRestorer, "restore", new=restore),
+                    patch.object(ReservationUtil, "wait_for_one", new=wait_for_one),
+                    self.assertLogs("Copyist", level="ERROR"),
+                ):
+                    result: str = await Copyist().async_invoke({"agent_name": bad_name}, {})
+
+                self.assertIn("is not in the registries directory", result)
+                self.assertEqual(restore.call_count, 0)
+                self.assertEqual(wait_for_one.await_count, 0)

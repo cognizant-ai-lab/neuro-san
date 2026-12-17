@@ -210,3 +210,23 @@ class TestNetworkCopyMiddleware(IsolatedAsyncioTestCase):
         self.assertIn("../outside.hocon", log_text)
         self.assertNotIn("not under basis", log_text)
         self.assertNotIn("registries directory", log_text)
+
+    def test_restore_network_rejects_paths_outside_registries(self) -> None:
+        """
+        An agent name that points outside of the registries directory gives None,
+        and the restorer never reads the file.
+        """
+        middleware: NetworkCopyMiddleware = self.make_middleware()
+        bad_names: List[str] = ["../../etc/passwd", "/tmp/evil", "basic/../../../outside"]
+        restorer_path: str = "neuro_san.middleware.network_copy_middleware.AgentNetworkRestorer.restore"
+
+        # Each bad name must be rejected before a restore.
+        bad_name: str
+        for bad_name in bad_names:
+            with self.subTest(bad_name=bad_name):
+                with (
+                    patch(restorer_path) as restore,
+                    self.assertLogs("NetworkCopyMiddleware", level="ERROR"),
+                ):
+                    self.assertIsNone(middleware._restore_network(bad_name))
+                self.assertEqual(restore.call_count, 0)
