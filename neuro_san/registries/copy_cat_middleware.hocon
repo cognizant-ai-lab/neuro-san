@@ -103,7 +103,13 @@ Always answer with a JSON message that has one key, "agent_name" which is the na
 """,
             "middleware": [
                 {
-                    "class": "neuro_san.middleware.network_copy_middleware.NetworkCopyMiddleware",
+                    # NetworkCopyMiddleware lives under tests/, not in the neuro_san package. The class
+                    # is kept out of the neuro-san distribution on purpose, to limit the attack surface of
+                    # deployed servers: it can copy agent networks and create temporary ones. It
+                    # resolves only when the repo root is on PYTHONPATH, as in a repo checkout or CI. The
+                    # Dockerfiles in neuro_san/deploy do not copy tests/ into the image, and a pip-installed
+                    # neuro-san does not include it, so this network is listed but fails when used in either.
+                    "class": "tests.middleware.network_copy_middleware.NetworkCopyMiddleware",
                     "allow": {
                         "reservations": true
                     },

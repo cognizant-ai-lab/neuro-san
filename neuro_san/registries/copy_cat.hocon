@@ -135,7 +135,13 @@ If the call_text argument is given, the temporary network will be immediately ca
                     "required": ["agent_name"]
                 }
             },
-            "class": "copyist.Copyist",
+            # Copyist lives under tests/, not in AGENT_TOOL_PATH (neuro_san/coded_tools). The class
+            # is kept out of the neuro-san distribution on purpose, to limit the attack surface of
+            # deployed servers: it can copy agent networks and create temporary ones. It
+            # resolves only when the repo root is on PYTHONPATH, as in a repo checkout or CI. The
+            # Dockerfiles in neuro_san/deploy do not copy tests/ into the image, and a pip-installed
+            # neuro-san does not include it, so this network is listed but fails when used in either.
+            "class": "tests.coded_tools.copy_cat.copyist.Copyist",
             "allow": {
                 "reservations": True
             }

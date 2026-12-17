@@ -979,7 +979,7 @@ CodedTools are allowed to call out to other tools/agents in the graph programmat
 [ActivationCapsule](../neuro_san/interfaces/activation_capsule.py) instance passed to them in the `activation_capsule` key
 of their args. Its `use_tool()` method calls a tool or agent by name, and its `use_reservation()` method calls a
 temporary agent network created through a Reservation
-(see [copyist.py](../neuro_san/coded_tools/copy_cat/copyist.py) for a `use_reservation()` example).
+(see [copyist.py](../tests/coded_tools/copy_cat/copyist.py) for a `use_reservation()` example).
 In order to allow for discovery of these connections to other agents by validation processes
 and Connectivity() calls, by convention we expect a tools dictionary to be specified in the args for the tool that
 defines which agents _might_ be called.  The keys can be any string you want, and the values are tools that

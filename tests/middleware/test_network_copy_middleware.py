@@ -26,7 +26,7 @@ from unittest.mock import patch
 from langchain_core.messages.ai import AIMessage
 
 from neuro_san import REGISTRIES_DIR
-from neuro_san.middleware.network_copy_middleware import NetworkCopyMiddleware
+from tests.middleware.network_copy_middleware import NetworkCopyMiddleware
 
 
 class TestNetworkCopyMiddleware(IsolatedAsyncioTestCase):
@@ -43,7 +43,7 @@ class TestNetworkCopyMiddleware(IsolatedAsyncioTestCase):
     plain-string responses behave exactly as before.
     """
 
-    RESTORE_PATH: str = "neuro_san.middleware.network_copy_middleware.NetworkCopyMiddleware._restore_network"
+    RESTORE_PATH: str = "tests.middleware.network_copy_middleware.NetworkCopyMiddleware._restore_network"
     ASK_FOR_NAME: str = "Please provide the name of the network to copy."
 
     @staticmethod
@@ -194,7 +194,7 @@ class TestNetworkCopyMiddleware(IsolatedAsyncioTestCase):
         The ValueError is simulated, so this test does not depend on the leaf-common version.
         """
         middleware: NetworkCopyMiddleware = self.make_middleware()
-        restorer_path: str = "neuro_san.middleware.network_copy_middleware.AgentNetworkRestorer.restore"
+        restorer_path: str = "tests.middleware.network_copy_middleware.AgentNetworkRestorer.restore"
         with (
             patch.object(REGISTRIES_DIR, "get_file_in_basis", side_effect=ValueError("not under basis")),
             patch(restorer_path) as restore,
@@ -218,7 +218,7 @@ class TestNetworkCopyMiddleware(IsolatedAsyncioTestCase):
         """
         middleware: NetworkCopyMiddleware = self.make_middleware()
         bad_names: List[str] = ["../../etc/passwd", "/tmp/evil", "basic/../../../outside"]
-        restorer_path: str = "neuro_san.middleware.network_copy_middleware.AgentNetworkRestorer.restore"
+        restorer_path: str = "tests.middleware.network_copy_middleware.AgentNetworkRestorer.restore"
 
         # Each bad name must be rejected before a restore.
         bad_name: str

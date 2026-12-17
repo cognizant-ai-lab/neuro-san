@@ -22,9 +22,10 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 from neuro_san import REGISTRIES_DIR
-from neuro_san.coded_tools.copy_cat.copyist import Copyist
 from neuro_san.internals.graph.persistence.agent_network_restorer import AgentNetworkRestorer
 from neuro_san.internals.reservations.reservation_util import ReservationUtil
+
+from tests.coded_tools.copy_cat.copyist import Copyist
 
 
 class TestCopyist(IsolatedAsyncioTestCase):
