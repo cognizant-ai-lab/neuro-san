@@ -41,9 +41,6 @@ class HttpServerApp(Application):
     Class provides customized Tornado application for neuro-san service -
     with redefined internal logger so we can include custom request metadata.
     """
-    # pylint: disable=too-many-instance-attributes
-    # pylint: disable=too-many-arguments
-    # pylint: disable=too-many-positional-arguments
     SHUTDOWN_TIMEOUT_SECONDS: int = 30
 
     def __init__(self, handlers,

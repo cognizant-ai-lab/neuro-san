@@ -64,7 +64,6 @@ class StreamingInputProcessor:
         """
         return self.processor
 
-    # pylint: disable=too-many-locals
     def process_once(self, state: Dict[str, Any]) -> Dict[str, Any]:
         """
         Use polling strategy to communicate with agent.

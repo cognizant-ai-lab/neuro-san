@@ -44,7 +44,6 @@ from neuro_san.internals.run_context.langchain.mcp.langchain_mcp_adapter import 
 # These tests reset the adapter's class-level servers-info cache directly.
 # pylint: disable=protected-access
 # One test class per source class is the repo convention, so the test count grows with the class.
-# pylint: disable=too-many-public-methods
 class TestLangChainMcpAdapter(IsolatedAsyncioTestCase):
     """
     Unit tests for LangChainMcpAdapter: fetching tools from an MCP server, applying

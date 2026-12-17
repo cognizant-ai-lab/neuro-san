@@ -169,7 +169,6 @@ class S3ReservationsExpiration:
                     f"{self.name}: list_objects_v2 returned IsTruncated=True without a "
                     "NextContinuationToken; aborting listing to avoid an infinite pagination loop")
 
-    # pylint: disable=too-many-locals
     def expire_one_reservation(self, obj_key: str, current_time: float,
                                source: str = None, sync_aws_client: BaseClient = None) -> bool:
         """

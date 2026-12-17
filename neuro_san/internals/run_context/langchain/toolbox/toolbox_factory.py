@@ -151,7 +151,6 @@ class ToolboxFactory(ContextTypeToolboxFactory):
             self.toolbox_infos = toolbox_infos
             self.loaded = True
 
-    # pylint: disable=too-many-locals
     def create_tool_from_toolbox(
             self,
             tool_name: str,

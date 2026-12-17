@@ -83,7 +83,6 @@ class HttpServer(AgentStateListener):
     Class provides simple http endpoint for neuro-san API.
     """
     # pylint: disable=too-many-instance-attributes
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
 
     TIMEOUT_TO_START_SECONDS: int = 10
 

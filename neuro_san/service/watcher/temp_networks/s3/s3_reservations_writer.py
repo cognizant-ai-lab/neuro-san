@@ -42,7 +42,6 @@ from neuro_san.service.watcher.temp_networks.s3.aws_async_client_worker import A
 from neuro_san.service.watcher.temp_networks.s3.s3_util import S3Util                                   # noqa: E402
 
 
-# pylint: disable=too-many-instance-attributes
 class S3ReservationsWriter:
     """
     AWS S3-based class that writes reservations out to persistent store

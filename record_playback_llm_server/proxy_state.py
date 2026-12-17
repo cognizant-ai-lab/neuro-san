@@ -44,7 +44,6 @@ class ProxyState:
     MODE_PLAYBACK: str = "playback"
     MODE_HYBRID: str = "hybrid"
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def __init__(
         self,
         mode: str,

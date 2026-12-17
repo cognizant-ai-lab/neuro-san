@@ -42,7 +42,6 @@ class AgentToolRegistry(AgentNetworkInspector, AgentToolFactory):
         self.agent_network: AgentNetwork = agent_network
         self.factory = ActivationFactory(self.agent_network)
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def create_agent_activation(self, parent_run_context: RunContext,
                                 parent_agent_spec: Dict[str, Any],
                                 name: str,

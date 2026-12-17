@@ -100,7 +100,6 @@ class StandardLangChainLlmFactory(LangChainLlmFactory):
         """
         raise NotImplementedError
 
-    # pylint: disable=too-many-branches
     def create_llm_resources(self, config: Dict[str, Any]) -> LangChainLlmResources:
         """
         Create a BaseLanguageModel from the fully-specified llm config.
@@ -112,7 +111,6 @@ class StandardLangChainLlmFactory(LangChainLlmFactory):
                 Can raise a ValueError if the config's class or model_name value is
                 unknown to this method.
         """
-        # pylint: disable=too-many-locals
         # Construct the LLM
         llm: BaseLanguageModel = None
 

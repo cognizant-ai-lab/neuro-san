@@ -46,7 +46,6 @@ from neuro_san.internals.network_providers.abstract_reservations_storage \
 from neuro_san.internals.network_providers.fixed_agent_network_provider import FixedAgentNetworkProvider
 
 
-# pylint: disable=too-many-instance-attributes
 class ExpiringAgentNetworkStorage(AbstractReservationsStorage, AgentStorageSource, Listenable[AgentStateListener]):
     """
     An AgentStorageSource instance where AgentNetworks are allowed to expire.
@@ -142,7 +141,6 @@ class ExpiringAgentNetworkStorage(AbstractReservationsStorage, AgentStorageSourc
         """
         return time() > reservation.get_expiration_time_in_seconds()
 
-    # pylint: disable=too-many-locals
     async def add_reservations(self, reservations_dict: Map[Reservation, Dict[str, Any]],
                                source: str = None):
         """

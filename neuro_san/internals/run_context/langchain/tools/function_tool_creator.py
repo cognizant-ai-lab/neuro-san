@@ -35,7 +35,6 @@ class FunctionToolCreator(ToolCreator):
     agent reports, or a shared coded tool from the toolbox.
     """
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def __init__(self,
                  tool_caller: ToolCaller,
                  invocation_context: InvocationContext,

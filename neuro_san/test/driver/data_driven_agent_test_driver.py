@@ -48,7 +48,6 @@ class DataDrivenAgentTestDriver:
         self.test_name: str = test_name
         self.test_driver:  DataDrivenTestsDriver = DataDrivenTestsDriver(asserts, self.test_name)
 
-    # pylint: disable=too-many-locals
     def one_test(self, hocon_file: str):
         """
         Use a single hocon file in the fixtures as a test case

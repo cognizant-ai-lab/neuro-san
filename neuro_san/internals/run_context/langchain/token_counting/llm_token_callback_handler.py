@@ -68,7 +68,6 @@ CLASS_TABLE = {
 
 
 # pylint: disable=too-many-ancestors
-# pylint: disable=too-many-instance-attributes
 class LlmTokenCallbackHandler(AsyncCallbackHandler):
     """
     Callback handler that tracks token usage via "AIMessage.usage_metadata".

@@ -52,7 +52,6 @@ from neuro_san.service.utils.service_resources import ServiceResources
 from neuro_san.service.utils.gil_state_reporter import GilStateReporter
 
 
-# pylint: disable=too-many-instance-attributes
 class ServerMainLoop:
     """
     This class handles the service main loop.

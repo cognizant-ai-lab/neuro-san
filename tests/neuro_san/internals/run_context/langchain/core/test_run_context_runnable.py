@@ -57,7 +57,7 @@ from tests.neuro_san.internals.run_context.langchain.core.run_context_runnable_t
 # One test module per class is the repo convention, and RunContextRunnable
 # has many independent branches to pin, so the test count exceeds pylint's
 # default of 20 public methods.
-class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-many-public-methods
+class TestRunContextRunnable(IsolatedAsyncioTestCase):
     """
     Tests for RunContextRunnable: the capture-side projection of list-form
     (block) content in parse_chain_result, and the surfacing of
