@@ -212,5 +212,6 @@ class HealthProbeServer(Startable):
             ("/healthz", HealthCheckHandler, ready_data),
             ("/readyz", HealthCheckHandler, ready_data),
             ("/livez", HealthCheckHandler, live_data),
+            ("/api/v1/healthz", HealthCheckHandler, ready_data),
         ]
         return tornado.web.Application(handlers)
