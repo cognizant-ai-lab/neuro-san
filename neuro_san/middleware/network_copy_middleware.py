@@ -184,9 +184,10 @@ class NetworkCopyMiddleware(AgentMiddleware):
         hocon_name: str = f"{agent_name}.hocon"
         try:
             copy_file: str = REGISTRIES_DIR.get_file_in_basis(hocon_name)
-        except ValueError as path_error:
+        except ValueError:
             # The agent name tried to point outside of the registries directory.
-            self.logger.error("Rejected agent name %s: %s", agent_name, path_error)
+            # Do not log the exception text.
+            self.logger.error("%s rejected agent network file %s", self.__class__.__name__, hocon_name)
             return None
         restorer = AgentNetworkRestorer()
         return restorer.restore(file_reference=copy_file)
