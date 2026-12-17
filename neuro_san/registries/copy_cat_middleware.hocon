@@ -103,6 +103,9 @@ Always answer with a JSON message that has one key, "agent_name" which is the na
 """,
             "middleware": [
                 {
+                    # network_copy_middleware.py is excluded from published neuro-san library distributions
+                    # (see MANIFEST.in). This network works from a neuro-san repo checkout, but will specifically
+                    # fail when used from a pip-installed neuro-san. This is on purpose.
                     "class": "neuro_san.middleware.network_copy_middleware.NetworkCopyMiddleware",
                     "allow": {
                         "reservations": true
