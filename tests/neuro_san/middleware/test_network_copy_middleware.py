@@ -198,9 +198,15 @@ class TestNetworkCopyMiddleware(IsolatedAsyncioTestCase):
         with (
             patch.object(REGISTRIES_DIR, "get_file_in_basis", side_effect=ValueError("not under basis")),
             patch(restorer_path) as restore,
-            self.assertLogs("NetworkCopyMiddleware", level="ERROR"),
+            self.assertLogs("NetworkCopyMiddleware", level="ERROR") as logs,
         ):
             network: Any = middleware._restore_network("../outside")
 
         self.assertIsNone(network)
         self.assertEqual(restore.call_count, 0)
+        # The log names the class and the bad file, but gives no reason or exception text.
+        log_text: str = "\n".join(logs.output)
+        self.assertIn("NetworkCopyMiddleware", log_text)
+        self.assertIn("../outside.hocon", log_text)
+        self.assertNotIn("not under basis", log_text)
+        self.assertNotIn("registries directory", log_text)
