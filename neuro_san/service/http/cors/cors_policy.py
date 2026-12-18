@@ -49,7 +49,7 @@ class CorsPolicy:
 
     WILDCARD: str = "*"
 
-    DEFAULT_PORTS: Tuple[Tuple[str, str], ...] = (("http://", ":80"), ("https://", ":443"))
+    DEFAULT_PORTS: List[Tuple[str, str]] = [("http://", ":80"), ("https://", ":443")]
 
     PREFLIGHT_MAX_AGE_SECONDS: int = 600
 
@@ -179,7 +179,7 @@ class CorsPolicy:
         headers["Vary"] = "Origin"
         return headers
 
-    def preflight_headers(self, origin: str, methods: Tuple[str, ...],
+    def preflight_headers(self, origin: str, methods: List[str],
                           allowed_headers: str) -> Dict[str, str]:
         """
         Build the headers that answer a browser's preflight question.

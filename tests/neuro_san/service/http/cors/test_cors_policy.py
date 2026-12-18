@@ -16,7 +16,7 @@
 # END COPYRIGHT
 
 from typing import Dict
-from typing import Tuple
+from typing import List
 
 import unittest
 
@@ -32,7 +32,7 @@ class TestCorsPolicy(unittest.TestCase):
 
     OTHER: str = "https://elsewhere.example.com"
 
-    METHODS: Tuple[str, ...] = ("GET", "POST", "OPTIONS")
+    METHODS: List[str] = ["GET", "POST", "OPTIONS"]
 
     HEADERS: str = "Content-Type, Transfer-Encoding"
 
@@ -110,7 +110,7 @@ class TestCorsPolicy(unittest.TestCase):
         """The agent API and the health probes support different ones, so the
         endpoint states what it takes rather than the policy assuming."""
         policy: CorsPolicy = CorsPolicy([self.CONSOLE])
-        headers: Dict[str, str] = policy.preflight_headers(self.CONSOLE, ("GET", "OPTIONS"), "Content-Type")
+        headers: Dict[str, str] = policy.preflight_headers(self.CONSOLE, ["GET", "OPTIONS"], "Content-Type")
         self.assertEqual("GET, OPTIONS", headers.get("Access-Control-Allow-Methods"))
         self.assertEqual("Content-Type", headers.get("Access-Control-Allow-Headers"))
 
