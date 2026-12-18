@@ -369,7 +369,15 @@ class DataDrivenChatSession(RunTarget, LingeringResource):
         # This guy wraps the journal from the invocation context and listens to the
         # messages coming across, which allows us to report to the tracing infrastructure
         # at the end of the tracing context.
-        await self.interceptor.write_message(message, origin=None)
+        try:
+            await self.interceptor.write_message(message, origin=None)
+        except Exception:
+            # The client stops reading only at the end-marker, so put it even when the write fails.
+            # The queue is None if the request is already closed. streaming_chat() logs the exception.
+            queue: AsyncCollatingQueue = self.invocation_context.get_queue()
+            if queue is not None:
+                await queue.put_final_item(synchronous=True)
+            raise
 
         # Put an end-marker on the queue to tell the consumer we truly are done
         # and it doesn't need to wait for any more messages.

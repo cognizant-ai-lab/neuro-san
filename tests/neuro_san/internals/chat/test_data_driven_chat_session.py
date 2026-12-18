@@ -14,13 +14,16 @@
 #
 # END COPYRIGHT
 from typing import Any
+from typing import Callable
 from typing import Dict
 from typing import List
 
+from functools import partial
 from json import dumps
 from unittest import TestCase
 from unittest.mock import patch
 
+from langchain_core.messages.base import BaseMessage
 from leaf_common.asyncio.asyncio_executor_pool import AsyncioExecutorPool
 from leaf_common.time.timeout import Timeout
 from leaf_common.time.timeout_reached_exception import TimeoutReachedException
@@ -30,6 +33,7 @@ from neuro_san.internals.graph.persistence.agent_network_restorer import AgentNe
 from neuro_san.internals.graph.registry.agent_network import AgentNetwork
 from neuro_san.internals.interfaces.context_type_llm_factory import ContextTypeLlmFactory
 from neuro_san.internals.interfaces.context_type_toolbox_factory import ContextTypeToolboxFactory
+from neuro_san.internals.journals.intercepting_journal import InterceptingJournal
 from neuro_san.internals.run_context.factory.master_llm_factory import MasterLlmFactory
 from neuro_san.internals.run_context.factory.master_toolbox_factory import MasterToolboxFactory
 from neuro_san.internals.run_context.factory.master_tracing_context_factory import MasterTracingContextFactory
@@ -189,3 +193,36 @@ class TestDataDrivenChatSession(TestCase):
                 responses: List[Dict[str, Any]] = self.run_request()
 
         self.assert_failure_reported(responses, logs.output)
+
+    @staticmethod
+    def fail_session_write(original: Callable, journal: InterceptingJournal, message: BaseMessage,
+                           origin: List[Dict[str, Any]]) -> None:
+        """
+        Stands in for InterceptingJournal.write_unwrapped_message(). It fails for the session's
+        own journal, whose origin is None, and passes the agents' calls through to the original.
+
+        :param original: The original InterceptingJournal.write_unwrapped_message()
+        :param journal: The InterceptingJournal the method is called on
+        :param message: The message being written
+        :param origin: The origin of the message, None for the session's own journal
+        :raises RuntimeError: When origin is None
+        """
+        if origin is None:
+            raise RuntimeError("Failure injected while writing the final message")
+        original(journal, message, origin)
+
+    def test_failure_writing_final_message_ends_stream(self) -> None:
+        """
+        Tests that a failure while the final message is written, after it reached the client,
+        still ends the stream and logs the failure.
+        """
+        side_effect: Callable = partial(self.fail_session_write, InterceptingJournal.write_unwrapped_message)
+        with patch.object(InterceptingJournal, "write_unwrapped_message", autospec=True, side_effect=side_effect):
+            with self.assertLogs("DataDrivenChatSession", level="ERROR") as logs:
+                responses: List[Dict[str, Any]] = self.run_request()
+
+        # The failure comes after delivery, so the client still has the answer.
+        final_message: Dict[str, Any] = self.get_final_message(responses)
+        self.assertEqual("hello", final_message.get("text"))
+        self.assertNotIn(self.SECRET, dumps(responses))
+        self.assertIn("RuntimeError", "\n".join(logs.output))
