@@ -14,11 +14,13 @@
 #
 # END COPYRIGHT
 from typing import Any
+from typing import Dict
 
 from unittest import TestCase
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
+from neuro_san.service.http.handlers.health_check_handler import HealthCheckHandler
 from neuro_san.service.http.server.health_probe_server import HealthProbeServer
 
 
@@ -68,3 +70,33 @@ class TestHealthProbeServer(TestCase):
         """
         http_server: MagicMock = self.run_probe(num_workers=4)
         http_server.bind.assert_called_once_with(self.PROBE_PORT, reuse_port=True)
+
+    def test_make_probe_app_registers_api_v1_healthz(self) -> None:
+        """
+        Verifies make_probe_app registers /api/v1/healthz with HealthCheckHandler alongside the root health routes.
+        """
+        server_context: MagicMock = MagicMock()
+        server_context.get_server_status.return_value.get_versions.return_value = {}
+        probe: HealthProbeServer = HealthProbeServer(port=self.PROBE_PORT, server_context=server_context,
+                                                     forwarded_request_metadata=[], logging_config={})
+
+        with patch("tornado.web.Application") as app_mock:
+            probe.make_probe_app()
+
+        handlers: Any = app_mock.call_args.args[0]
+        registered: Dict[str, Any] = {}
+        # Index each registered handler tuple by its route path for lookup.
+        handler_spec: Any
+        for handler_spec in handlers:
+            registered[handler_spec[0]] = handler_spec
+
+        # Verify all ready health-check paths bind to HealthCheckHandler with op="ready".
+        path: str
+        for path in ("/", "/healthz", "/readyz", "/api/v1/healthz"):
+            self.assertIn(path, registered)
+            self.assertIs(HealthCheckHandler, registered.get(path)[1])
+            self.assertEqual("ready", registered.get(path)[2].get("op"))
+
+        self.assertIn("/livez", registered)
+        self.assertIs(HealthCheckHandler, registered.get("/livez")[1])
+        self.assertEqual("live", registered.get("/livez")[2].get("op"))
