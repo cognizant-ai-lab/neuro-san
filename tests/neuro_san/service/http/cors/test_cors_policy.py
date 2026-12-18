@@ -49,7 +49,17 @@ class TestCorsPolicy(unittest.TestCase):
         policy: CorsPolicy = CorsPolicy([self.CONSOLE])
         self.assertTrue(policy.allows(self.CONSOLE))
         self.assertFalse(policy.allows(self.OTHER))
-        self.assertEqual({}, policy.response_headers(self.OTHER))
+        headers: Dict[str, str] = policy.response_headers(self.OTHER)
+        self.assertIsNone(headers.get("Access-Control-Allow-Origin"))
+
+    def test_a_refusal_says_it_varies_by_origin_as_well(self):
+        """A shared cache that kept a refusal without this would hand it to the
+        admitted page later, and the call would fail there."""
+        policy: CorsPolicy = CorsPolicy([self.CONSOLE])
+        refused: Dict[str, str] = policy.response_headers(self.OTHER)
+        absent: Dict[str, str] = policy.response_headers("")
+        self.assertEqual("Origin", refused.get("Vary"))
+        self.assertEqual("Origin", absent.get("Vary"))
 
     def test_a_named_origin_is_echoed_with_vary(self):
         """An answer that differs by origin has to tell caches so."""
@@ -71,7 +81,8 @@ class TestCorsPolicy(unittest.TestCase):
         either, which is the case the named list would not catch."""
         policy: CorsPolicy = CorsPolicy([self.CONSOLE])
         self.assertFalse(policy.allows(""))
-        self.assertEqual({}, policy.response_headers(""))
+        named: Dict[str, str] = policy.response_headers("")
+        self.assertIsNone(named.get("Access-Control-Allow-Origin"))
         wildcard: CorsPolicy = CorsPolicy([CorsPolicy.WILDCARD])
         self.assertFalse(wildcard.allows(""))
         self.assertEqual({}, wildcard.response_headers(""))
@@ -124,7 +135,11 @@ class TestCorsPolicy(unittest.TestCase):
         """The browser then never sends the real request, because the agent API
         takes JSON and so is always preflighted."""
         policy: CorsPolicy = CorsPolicy([self.CONSOLE])
-        self.assertEqual({}, policy.preflight_headers(self.OTHER, self.METHODS, self.HEADERS))
+        headers: Dict[str, str] = policy.preflight_headers(self.OTHER, self.METHODS, self.HEADERS)
+        self.assertIsNone(headers.get("Access-Control-Allow-Origin"))
+        self.assertIsNone(headers.get("Access-Control-Allow-Methods"))
+        self.assertIsNone(headers.get("Access-Control-Allow-Headers"))
+        self.assertIsNone(headers.get("Access-Control-Max-Age"))
 
     def test_credentials_are_never_allowed(self):
         """The service holds no cookie or session, and the wildcard would be

@@ -160,23 +160,32 @@ class CorsPolicy:
         """
         Build the headers that let the calling page read an ordinary answer.
 
-        An origin that is not admitted gets no headers at all. Refusal in CORS is
-        the absence of permission, never a header that says no.
+        An origin that is not admitted gets no permission header. Refusal in CORS
+        is the absence of permission, never a header that says no.
+
+        A policy that names origins answers one caller differently from another,
+        so every answer it produces says it varies by Origin, refusals included.
+        Leaving that off a refusal lets a shared cache keep the refusal and hand
+        it to the admitted page later, where the call would then fail.
 
         :param origin: The value of the request's Origin header.
-        :return: The headers to set, empty when the origin is not admitted.
+        :return: The headers to set, empty when the policy admits nothing.
         """
         headers: Dict[str, str] = {}
+        if not self.is_enabled():
+            return headers
+        if not self.allow_any:
+            # The answer differs by origin, so caches must key on the header.
+            headers["Vary"] = "Origin"
         admitted: bool = self.allows(origin)
         if not admitted:
             return headers
         if self.allow_any:
+            # Every caller gets the same answer, so there is nothing to vary by.
             headers["Access-Control-Allow-Origin"] = CorsPolicy.WILDCARD
             return headers
         normal: str = CorsPolicy.normalize(origin)
         headers["Access-Control-Allow-Origin"] = normal
-        # The answer differs by origin, so caches must key on the header.
-        headers["Vary"] = "Origin"
         return headers
 
     def preflight_headers(self, origin: str, methods: List[str],
@@ -188,10 +197,12 @@ class CorsPolicy:
         :param methods: The methods the endpoint being asked about supports.
         :param allowed_headers: The request headers the endpoint accepts, as one
                                 comma separated string.
-        :return: The headers to set, empty when the origin is not admitted.
+        :return: The headers to set, which grant nothing when the origin is not
+                 admitted.
         """
         headers: Dict[str, str] = self.response_headers(origin)
-        if not headers:
+        admitted: bool = self.allows(origin)
+        if not admitted:
             return headers
         headers["Access-Control-Allow-Methods"] = ", ".join(methods)
         headers["Access-Control-Allow-Headers"] = allowed_headers
