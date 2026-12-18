@@ -51,8 +51,6 @@ class CorsRequestHandler(RequestHandler):
 
     ORIGIN_HEADER: str = "Origin"
 
-    VARY_HEADER: str = "Vary"
-
     DEFAULT_METHODS: List[str] = ["GET", "OPTIONS"]
 
     DEFAULT_ALLOWED_HEADERS: str = "Content-Type, Transfer-Encoding"
@@ -103,10 +101,6 @@ class CorsRequestHandler(RequestHandler):
         policy: CorsPolicy = self.cors_policy()
         origin: str = self.request_origin()
         headers: Dict[str, str] = policy.response_headers(origin)
-        if policy.is_enabled():
-            # A refused answer has to name Origin as well, or a shared cache
-            # could hand that answer to the page the policy does admit.
-            headers[CorsRequestHandler.VARY_HEADER] = CorsRequestHandler.ORIGIN_HEADER
         name: str = ""
         value: str = ""
         # Tornado has already cleared the headers, so set each one again.
