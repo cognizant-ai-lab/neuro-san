@@ -76,16 +76,25 @@ class TestCorsPolicy(unittest.TestCase):
         self.assertIsNone(headers.get("Vary"))
 
     def test_a_caller_with_no_origin_header_is_not_admitted(self):
-        """A neuro-san process, a client library and a script send no Origin and
-        need no permission header. The wildcard must not put one on their answers
-        either, which is the case the named list would not catch."""
+        """A neuro-san process, a client library and a script send no Origin, so
+        a named list has nothing to match and grants nothing."""
         policy: CorsPolicy = CorsPolicy([self.CONSOLE])
         self.assertFalse(policy.allows(""))
         named: Dict[str, str] = policy.response_headers("")
         self.assertIsNone(named.get("Access-Control-Allow-Origin"))
         wildcard: CorsPolicy = CorsPolicy([CorsPolicy.WILDCARD])
         self.assertFalse(wildcard.allows(""))
-        self.assertEqual({}, wildcard.response_headers(""))
+
+    def test_the_wildcard_answers_every_caller_the_same(self):
+        """An answer that carried the wildcard only when an Origin arrived would
+        vary by origin after all, and a cache could keep the one a browser cannot
+        use. The header means nothing to a caller that is not a browser."""
+        wildcard: CorsPolicy = CorsPolicy([CorsPolicy.WILDCARD])
+        from_page: Dict[str, str] = wildcard.response_headers(self.OTHER)
+        from_process: Dict[str, str] = wildcard.response_headers("")
+        self.assertEqual(from_page, from_process)
+        self.assertEqual(CorsPolicy.WILDCARD, from_process.get("Access-Control-Allow-Origin"))
+        self.assertIsNone(from_process.get("Vary"))
 
     def test_an_origin_is_matched_whatever_its_case_or_trailing_slash(self):
         """An operator writes an origin by hand; a browser does not."""

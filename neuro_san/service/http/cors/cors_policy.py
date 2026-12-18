@@ -144,6 +144,11 @@ class CorsPolicy:
         """
         Report whether a page on one origin may read this service's answers.
 
+        A caller that sent no Origin is no page, so no origin is admitted for
+        it, even under the wildcard. That answer still carries the wildcard,
+        which grants nothing to anyone in particular and says the same thing to
+        every caller.
+
         :param origin: The value of the request's Origin header.
         :return: True when the origin is admitted.
         """
@@ -168,21 +173,25 @@ class CorsPolicy:
         Leaving that off a refusal lets a shared cache keep the refusal and hand
         it to the admitted page later, where the call would then fail.
 
+        The wildcard answers every caller the same, whether a browser sent an
+        Origin or a process sent none, so its answer does not vary by origin and
+        needs no Vary. The header means nothing to a caller that is not a
+        browser, and an answer that carried it only sometimes would leave a
+        cache holding one that a browser cannot use.
+
         :param origin: The value of the request's Origin header.
         :return: The headers to set, empty when the policy admits nothing.
         """
         headers: Dict[str, str] = {}
         if not self.is_enabled():
             return headers
-        if not self.allow_any:
-            # The answer differs by origin, so caches must key on the header.
-            headers["Vary"] = "Origin"
+        if self.allow_any:
+            headers["Access-Control-Allow-Origin"] = CorsPolicy.WILDCARD
+            return headers
+        # The answer differs by origin, so caches must key on the header.
+        headers["Vary"] = "Origin"
         admitted: bool = self.allows(origin)
         if not admitted:
-            return headers
-        if self.allow_any:
-            # Every caller gets the same answer, so there is nothing to vary by.
-            headers["Access-Control-Allow-Origin"] = CorsPolicy.WILDCARD
             return headers
         normal: str = CorsPolicy.normalize(origin)
         headers["Access-Control-Allow-Origin"] = normal
