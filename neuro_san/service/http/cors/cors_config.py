@@ -20,14 +20,15 @@ from logging import getLogger
 from typing import Optional
 
 from neuro_san.internals.utils.neuro_san_config import NeuroSanConfig
+from neuro_san.service.http.cors.content_type_policy import ContentTypePolicy
 from neuro_san.service.http.cors.cors_policy import CorsPolicy
 
 
 class CorsConfig:
     """
-    Reads the operator's cross-origin settings and builds the policy from them.
+    Reads the operator's cross-origin settings and builds the policies from them.
 
-    Two settings, and the newer one wins:
+    Two settings say who may read an answer, and the newer one wins:
 
     * AGENT_ALLOW_CORS_ORIGINS names the origins to admit, separated by commas.
       This is the setting to use. Naming one origin admits one browser page and
@@ -38,7 +39,15 @@ class CorsConfig:
       working. It is reported as deprecated, because a service reachable from a
       browser with no caller authentication has no business admitting everyone.
 
-    Reading the settings is kept apart from applying them so that the policy
+    A third setting says what a browser must send to be heard at all:
+
+    * AGENT_REQUIRE_JSON_CONTENT_TYPE makes a POST that carries an Origin state
+      a JSON content type, which a browser cannot do without a preflight. It is
+      on by default, because without it any page on the internet can start an
+      agent no matter what the settings above say. An operator whose own pages
+      still post a safelisted content type sets it to false while they move.
+
+    Reading the settings is kept apart from applying them so that each policy
     stays a plain object a test can build, and so that a server reads the
     operator's choice once at start rather than on every request.
     """
@@ -46,6 +55,8 @@ class CorsConfig:
     ORIGINS_KEY: str = "service.http.AGENT_ALLOW_CORS_ORIGINS"
 
     LEGACY_WILDCARD_KEY: str = "service.http.AGENT_ALLOW_CORS_HEADERS"
+
+    REQUIRE_JSON_KEY: str = "service.http.AGENT_REQUIRE_JSON_CONTENT_TYPE"
 
     DEPRECATION_MESSAGE: str = (
         "AGENT_ALLOW_CORS_HEADERS admits every origin, which lets any page a "
@@ -68,3 +79,13 @@ class CorsConfig:
             logger.warning(CorsConfig.DEPRECATION_MESSAGE)
             return CorsPolicy([CorsPolicy.WILDCARD])
         return CorsPolicy()
+
+    @staticmethod
+    def content_type_policy() -> ContentTypePolicy:
+        """
+        Build the content type rule this service runs with.
+
+        :return: The rule, which is enforced unless an operator turns it off.
+        """
+        enforced: bool = NeuroSanConfig.get_bool(CorsConfig.REQUIRE_JSON_KEY)
+        return ContentTypePolicy(enforced)

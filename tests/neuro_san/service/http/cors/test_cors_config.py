@@ -17,10 +17,12 @@
 
 from typing import Optional
 
+import os
 import unittest
 from unittest import mock
 
 from neuro_san.internals.utils.neuro_san_config import NeuroSanConfig
+from neuro_san.service.http.cors.content_type_policy import ContentTypePolicy
 from neuro_san.service.http.cors.cors_config import CorsConfig
 from neuro_san.service.http.cors.cors_policy import CorsPolicy
 
@@ -88,6 +90,21 @@ class TestCorsConfig(unittest.TestCase):
         the service would be closed or open for the wrong reason."""
         self.assertEqual("service.http.AGENT_ALLOW_CORS_ORIGINS", CorsConfig.ORIGINS_KEY)
         self.assertEqual("service.http.AGENT_ALLOW_CORS_HEADERS", CorsConfig.LEGACY_WILDCARD_KEY)
+        self.assertEqual("service.http.AGENT_REQUIRE_JSON_CONTENT_TYPE", CorsConfig.REQUIRE_JSON_KEY)
+
+    def test_the_content_type_rule_is_enforced_out_of_the_box(self):
+        """Its declared default is "true", so a service nobody configured still
+        refuses the cross-origin post that needs no preflight."""
+        with mock.patch.dict(os.environ):
+            os.environ.pop("AGENT_REQUIRE_JSON_CONTENT_TYPE", None)
+            policy: ContentTypePolicy = CorsConfig.content_type_policy()
+        self.assertTrue(policy.is_enforced())
+
+    def test_an_operator_can_turn_the_content_type_rule_off(self):
+        """The way out for a deployment whose own pages have not moved to JSON."""
+        with mock.patch.object(NeuroSanConfig, "get_bool", mock.MagicMock(return_value=False)):
+            policy: ContentTypePolicy = CorsConfig.content_type_policy()
+        self.assertFalse(policy.is_enforced())
 
 
 if __name__ == "__main__":

@@ -129,7 +129,11 @@ DEFAULT_CONFIG: Dict[str, Any] = {
             # None falls back to api/grpc/agent_service.json
             "AGENT_OPENAPI_SPEC": None,
             # Old alias for AGENT_HTTP_PORT, which also holds the final default
-            "AGENT_PORT": "8080"
+            "AGENT_PORT": "8080",
+            # A POST that carries an Origin must state a JSON content type, which
+            # a browser cannot send without first asking permission. Set false
+            # only while pages that post a form or text body are moved over.
+            "AGENT_REQUIRE_JSON_CONTENT_TYPE": "true"
         },
 
         # Concurrency and request lifetime.
