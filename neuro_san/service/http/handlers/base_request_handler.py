@@ -26,7 +26,8 @@ import json
 import asyncio
 
 import tornado
-from tornado.web import RequestHandler
+
+from typing_extensions import override
 
 from leaf_common.utils.async_atomic_counter import AsyncAtomicCounter
 from neuro_san.internals.interfaces.agent_storage_source import AgentStorageSource
@@ -41,19 +42,19 @@ from neuro_san.service.utils.request_util import RequestUtil
 from neuro_san.service.utils.server_context import ServerContext
 from neuro_san.service.http.cors.content_type_policy import ContentTypePolicy
 from neuro_san.service.http.cors.cors_config import CorsConfig
+from neuro_san.service.http.handlers.cors_request_handler import CorsRequestHandler
 from neuro_san.service.http.logging.http_logger import HttpLogger
 
 
 # One attribute per injected service setting, plus the request and worker ids.
-class BaseRequestHandler(RequestHandler):
+class BaseRequestHandler(CorsRequestHandler):
     """
     Abstract handler class for neuro-san API calls.
     Provides logic to inject neuro-san service specific data
     into local handler context.
+    The base class answers the browser's cross-origin questions.
     """
     request_id_counter: AsyncAtomicCounter = AsyncAtomicCounter()
-
-    ORIGIN_HEADER: str = "Origin"
 
     CONTENT_TYPE_HEADER: str = "Content-Type"
 
@@ -87,15 +88,28 @@ class BaseRequestHandler(RequestHandler):
         if self.server_context is not None:
             self.worker_id = self.server_context.get_worker_id()
 
-        if NeuroSanConfig.get_bool("service.http.AGENT_ALLOW_CORS_HEADERS"):
-            self.set_header("Access-Control-Allow-Origin", "*")
-            self.set_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            headers: str = "Content-Type, Transfer-Encoding"
-            metadata_headers: str = ", ".join(self.forwarded_request_metadata)
-            if len(metadata_headers) > 0:
-                headers += f", {metadata_headers}"
-            # Set all allowed headers:
-            self.set_header("Access-Control-Allow-Headers", headers)
+    @override
+    def cors_methods(self) -> List[str]:
+        """
+        State the methods the agent API answers.
+
+        :return: The methods to advertise to a browser.
+        """
+        return ["GET", "POST", "OPTIONS"]
+
+    @override
+    def cors_allowed_headers(self) -> str:
+        """
+        State the request headers the agent API accepts, which include
+        the metadata keys this service forwards.
+
+        :return: The header names, as one comma separated string.
+        """
+        headers: str = CorsRequestHandler.DEFAULT_ALLOWED_HEADERS
+        metadata_headers: str = ", ".join(self.forwarded_request_metadata)
+        if len(metadata_headers) > 0:
+            headers += f", {metadata_headers}"
+        return headers
 
     def get_metadata(self) -> Dict[str, Any]:
         """
@@ -266,7 +280,7 @@ class BaseRequestHandler(RequestHandler):
         :return: True when the request may go through.
         """
         policy: ContentTypePolicy = CorsConfig.content_type_policy()
-        origin: str = self.request.headers.get(BaseRequestHandler.ORIGIN_HEADER, "")
+        origin: str = self.request_origin()
         content_type: str = self.request.headers.get(BaseRequestHandler.CONTENT_TYPE_HEADER, "")
         return policy.allows(self.request.method, origin, content_type)
 
@@ -309,5 +323,6 @@ class BaseRequestHandler(RequestHandler):
         Handles OPTIONS requests for CORS support
         """
         # No body needed. Tornado will return a 204 No Content by default
+        self.set_preflight_headers()
         self.set_status(HTTPStatus.NO_CONTENT)
         self.do_finish()
