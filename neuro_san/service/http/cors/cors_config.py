@@ -48,8 +48,8 @@ class CorsConfig:
       still post a safelisted content type sets it to false while they move.
 
     Reading the settings is kept apart from applying them so that each policy
-    stays a plain object a test can build, and so that a server reads the
-    operator's choice once at start rather than on every request.
+    stays a plain object a test can build. Callers decide when to read the
+    operator's settings.
     """
 
     ORIGINS_KEY: str = "service.http.AGENT_ALLOW_CORS_ORIGINS"
