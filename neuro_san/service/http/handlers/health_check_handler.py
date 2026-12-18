@@ -23,15 +23,16 @@ import http
 
 from http import HTTPStatus
 
-from tornado.web import RequestHandler
-from neuro_san.internals.utils.neuro_san_config import NeuroSanConfig
+from neuro_san.service.http.handlers.cors_request_handler import CorsRequestHandler
 from neuro_san.service.http.logging.http_logger import HttpLogger
 from neuro_san.service.utils.server_status import ServerStatus
 
 
-class HealthCheckHandler(RequestHandler):
+class HealthCheckHandler(CorsRequestHandler):
     """
     Handler class for API endpoint health check.
+    The base class answers the browser's cross-origin questions, for
+    which the probes keep the defaults: GET and the ordinary headers.
     """
 
     # pylint: disable=attribute-defined-outside-init
@@ -44,7 +45,6 @@ class HealthCheckHandler(RequestHandler):
         """
         This method is called by Tornado framework to allow
         injecting service-specific data into local handler context.
-        Here we use it to inject CORS headers if so configured.
         :param forwarded_request_metadata: list of client metadata keys;
         :param server_status: current server status to query;
         :param op: requested healthcheck operation:
@@ -63,11 +63,6 @@ class HealthCheckHandler(RequestHandler):
             self.status = server_status.is_server_live()
         self.server_name = server_status.get_server_name()
         self.versions = versions
-
-        if NeuroSanConfig.get_bool("service.http.AGENT_ALLOW_CORS_HEADERS"):
-            self.set_header("Access-Control-Allow-Origin", "*")
-            self.set_header("Access-Control-Allow-Methods", "GET, OPTIONS")
-            self.set_header("Access-Control-Allow-Headers", "Content-Type, Transfer-Encoding")
 
     async def get(self):
         """
@@ -112,5 +107,6 @@ class HealthCheckHandler(RequestHandler):
         Handles OPTIONS requests for CORS support
         """
         # No body needed. Just return a 204 No Content
+        self.set_preflight_headers()
         self.set_status(http.HTTPStatus.NO_CONTENT)
         self.finish()
