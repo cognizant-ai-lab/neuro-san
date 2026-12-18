@@ -29,6 +29,8 @@ from inspect import iscoroutinefunction
 
 from langchain_core.messages.base import BaseMessage
 
+from leaf_common.logging.sensitive_logger import SensitiveLogger
+
 from neuro_san.internals.chat.async_collating_queue import AsyncCollatingQueue
 from neuro_san.internals.chat.chat_history_message_processor import ChatHistoryMessageProcessor
 from neuro_san.internals.graph.registry.agent_network import AgentNetwork
@@ -56,6 +58,10 @@ class DataDrivenChatSession(RunTarget, LingeringResource):
     ChatSession implementation that consolidates policy
     in using data-driven agent tool graphs.
     """
+
+    # Final message text for a request that fails inside the session.
+    # Details go to the log only, never to the client.
+    REQUEST_FAILED_TEXT: str = "The request failed because of an internal error. See the log for details."
 
     def __init__(self, agent_network: AgentNetwork):
         """
@@ -144,6 +150,37 @@ class DataDrivenChatSession(RunTarget, LingeringResource):
                 to carry on a previous conversation, possibly from a different server.
         :return: Nothing.  Response values are put on a queue whose consumtion is
                 managed by the Iterator aspect of AsyncCollatingQueue on the InvocationContext.
+        """
+        try:
+            await self.run_streaming_chat(user_input, invocation_context, sly_data, chat_context)
+
+        # pylint: disable=broad-exception-caught
+        except Exception as exception:
+            # This method runs as a background task whose exceptions no caller sees,
+            # and the client waits until finalize_request() ends the response stream.
+            # Without this, a failure before finalize_request() leaves the client waiting forever.
+            logger: Logger = getLogger(self.__class__.__name__)
+            # The exception type holds no request data, so it is always logged.
+            logger.error("Chat request failed with %s", type(exception).__name__)
+            # The backtrace can hold request data, so it follows LEAF_LOG_SENSITIVE.
+            SensitiveLogger(logger).error("%s", traceback.format_exc())
+            message = AgentFrameworkMessage(content=self.REQUEST_FAILED_TEXT)
+            await self.finalize_request(message)
+
+    async def run_streaming_chat(self, user_input: str,
+                                 invocation_context: InvocationContext,
+                                 sly_data: Dict[str, Any] = None,
+                                 chat_context: Dict[str, Any] = None) -> None:
+        """
+        Does the work of streaming_chat(), which reports any exception raised here.
+
+        :param user_input: A string with the user's input
+        :param invocation_context: The context policy container that pertains to the invocation
+                    of the agent.
+        :param sly_data: A mapping whose keys might be referenceable by agents, but whose
+                 values should not appear in agent chat text. Can be None.
+        :param chat_context: A ChatContext dictionary that contains all the state necessary
+                to carry on a previous conversation, possibly from a different server.
         """
         # Set up some member variable state so that run_it() can use it
         self.invocation_context = invocation_context
