@@ -141,8 +141,9 @@ them yet. Their binary data is a base64 string in `base64` next to a `mime_type`
 A page running in a browser is a client like any other, with two requirements that come from the browser rather than
 from neuro-san.
 
-The first is the origin. The server must name the page's origin in `AGENT_ALLOW_CORS_ORIGINS`, a comma separated list;
-a service that names none admits none, and the browser then hides every answer from the page.
+Cross-origin browser access still uses `AGENT_ALLOW_CORS_HEADERS`, which admits every origin when enabled.
+`AGENT_ALLOW_CORS_ORIGINS` is groundwork for a follow-up change; currently it neither enables browser access nor
+restricts the legacy wildcard.
 
 The second is the content type. Every POST this API takes carries a JSON body, and from a browser the request must say
 so:
