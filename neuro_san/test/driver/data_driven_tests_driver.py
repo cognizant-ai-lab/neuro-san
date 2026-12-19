@@ -208,7 +208,6 @@ class DataDrivenTestsDriver:
         """
         return TimedAssertCapture(self.asserts_basis, test_index=test_index)
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def capture_one_iteration(self, test_case: Dict[str, Any], timeouts: List[Timeout],
                               iteration_index: int, canceller: SessionCanceller) -> TimedAssertCapture:
         """
@@ -232,7 +231,6 @@ class DataDrivenTestsDriver:
 
         return assert_capture
 
-    # pylint: disable=too-many-locals, too-many-arguments, too-many-positional-arguments
     def one_iteration(self, test_case: Dict[str, Any], asserts: AssertForwarder,
                       timeouts: List[Timeout], fixture_hocon_name: str, iteration_index: int,
                       canceller: SessionCanceller):

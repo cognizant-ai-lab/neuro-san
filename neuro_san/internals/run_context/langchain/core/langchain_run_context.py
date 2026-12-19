@@ -68,7 +68,7 @@ from neuro_san.message.types.agent_tool_result_message import AgentToolResultMes
 from neuro_san.message.types.base_message_dictionary_converter import BaseMessageDictionaryConverter
 
 
-# pylint: disable=too-many-instance-attributes,too-many-public-methods
+# pylint: disable=too-many-instance-attributes
 class LangChainRunContext(RunContext):
     """
     LangChain implementation on RunContext interface supporting high-level LLM usage
@@ -77,7 +77,6 @@ class LangChainRunContext(RunContext):
     Note that "tools" can be just a list of OpenAI functions JSON.
     """
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def __init__(self, llm_config: Dict[str, Any],
                  parent_run_context: RunContext,
                  tool_caller: ToolCaller,
@@ -287,7 +286,6 @@ class LangChainRunContext(RunContext):
         self.agent_chain = self.create_agent_with_fallbacks(instructions)
         self.resources_created = True
 
-    # pylint: disable=too-many-locals
     def create_agent_with_fallbacks(self, instructions: str) -> Runnable:
         """
         Creates an agent with potential fallback llms to use.

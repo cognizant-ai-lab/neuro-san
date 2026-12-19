@@ -34,7 +34,6 @@ from neuro_san.internals.validation.network.manifest_network_validator import Ma
 
 
 # One test per rule of the derivation, collision and manifest-key handling adds up.
-# pylint: disable=too-many-public-methods
 class TestRegistryManifestRestorer(TestCase):
     """
     Unit tests for the MCP tool naming done by RegistryManifestRestorer:

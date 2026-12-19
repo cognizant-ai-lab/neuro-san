@@ -50,7 +50,6 @@ class AgentFrameworkMessage(TracedMessage):
     # a non-pydantic SlyDataRedactor as a member, we need to do this.
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def __init__(self, content: Union[str, List[Union[str, Dict]]] = "",
                  chat_context: Dict[str, Any] = None,
                  sly_data: Dict[str, Any] = None,

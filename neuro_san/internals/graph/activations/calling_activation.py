@@ -47,7 +47,6 @@ class CallingActivation(AbstractCallableActivation, ToolCaller):
             logic for interacting with user input, it being the root node of a tool graph.
     """
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def __init__(self, parent_run_context: RunContext,
                  factory: AgentToolFactory,
                  agent_tool_spec: Dict[str, Any],

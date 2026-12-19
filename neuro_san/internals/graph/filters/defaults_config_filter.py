@@ -64,7 +64,6 @@ class DefaultsConfigFilter(ConfigFilter):
         super().__init__()
         self.overlayer: DictionaryOverlay = DictionaryOverlay()
 
-    # pylint: disable=too-many-locals
     def filter_config(self, basis_config: Dict[str, Any]) -> Dict[str, Any]:
         """
         Filters the given basis config.
@@ -147,7 +146,6 @@ class DefaultsConfigFilter(ConfigFilter):
 
         return result_config
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def merge_dictionaries(self, tool: Dict[str, Any], tool_dest_key: str,
                            basis_value: Dict[str, Any], tool_value: Dict[str, Any],
                            union_fields: List[str] | str | None = None):

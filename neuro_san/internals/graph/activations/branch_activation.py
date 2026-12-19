@@ -47,7 +47,6 @@ class BranchActivation(CallingActivation, CallableActivation):
 
     DEFAULT_KICKOFF_MESSAGE: str = "Please proceed."
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def __init__(self, parent_run_context: RunContext,
                  factory: AgentToolFactory,
                  args: Dict[str, Any],

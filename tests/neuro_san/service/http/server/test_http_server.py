@@ -16,6 +16,7 @@
 import os
 
 from typing import Any
+from typing import Dict
 
 from unittest import TestCase
 from unittest.mock import MagicMock
@@ -25,6 +26,7 @@ from typing_extensions import override
 
 from neuro_san.internals.utils.neuro_san_config import NeuroSanConfig
 from neuro_san.service.http.config.http_server_config import HttpServerConfig
+from neuro_san.service.http.handlers.health_check_handler import HealthCheckHandler
 from neuro_san.service.http.server.http_server import HttpServer
 
 
@@ -91,3 +93,34 @@ class TestHttpServer(TestCase):
 
         os.environ["AGENT_HEALTH_PROBE_PORT"] = ""
         self.assertEqual(9091, self.make_server(9091).resolve_health_probe_port())
+
+    def test_make_app_registers_api_v1_healthz(self) -> None:
+        """
+        Verifies make_app registers /api/v1/healthz with HealthCheckHandler alongside the root health routes.
+        """
+        server: HttpServer = self.make_server(0)
+        server.server_context.get_server_status.return_value.http_service.is_requested.return_value = True
+        server.server_context.get_server_status.return_value.get_versions.return_value = {}
+        server.server_context.get_mcp_server_context.return_value.is_enabled.return_value = False
+
+        with patch("neuro_san.service.http.server.http_server.TextFileReader.read_text_file", return_value="{}"), \
+                patch("neuro_san.service.http.server.http_server.HttpServerApp") as app_mock:
+            server.make_app(-1, 0, MagicMock())
+
+        handlers: Any = app_mock.call_args.args[0]
+        registered: Dict[str, Any] = {}
+        # Index each registered handler tuple by its route path for lookup.
+        handler_spec: Any
+        for handler_spec in handlers:
+            registered[handler_spec[0]] = handler_spec
+
+        # Verify all five health-check paths bind to HealthCheckHandler with the expected op.
+        path: str
+        for path in ("/", "/healthz", "/readyz", "/api/v1/healthz"):
+            self.assertIn(path, registered)
+            self.assertIs(HealthCheckHandler, registered.get(path)[1])
+            self.assertEqual("ready", registered.get(path)[2].get("op"))
+
+        self.assertIn("/livez", registered)
+        self.assertIs(HealthCheckHandler, registered.get("/livez")[1])
+        self.assertEqual("live", registered.get("/livez")[2].get("op"))

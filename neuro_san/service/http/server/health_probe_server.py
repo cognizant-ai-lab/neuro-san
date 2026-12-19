@@ -45,8 +45,8 @@ class HealthProbeServer(Startable):
     keep returning quickly even when the main loop is saturated by
     request work.
 
-    The probe server binds its port with SO_REUSEPORT, so every worker
-    process can bind the same port and the kernel distributes accepted
+    The probe server binds its port with SO_REUSEPORT in multi-instance mode only,
+    so every worker process can bind the same port and the kernel distributes accepted
     connections across them. This matches the model used for the main
     server's port (server.bind() + server.start(N)).
 
@@ -57,7 +57,8 @@ class HealthProbeServer(Startable):
           * creates a fresh asyncio event loop for itself,
           * builds a minimal Tornado Application with only the health
             handlers,
-          * binds the probe port with reuse_port=True,
+          * binds the probe port, with reuse_port=True only when there
+            is more than one worker,
           * runs its IOLoop until process exit.
       - Because it's post-fork and daemon-threaded, no selector/kqueue
         state is inherited from the parent and process exit tears it
@@ -69,7 +70,6 @@ class HealthProbeServer(Startable):
     registered for backward compatibility.
     """
 
-    # pylint: disable=too-many-instance-attributes
     def __init__(self,
                  port: int,
                  server_context: ServerContext,
@@ -99,8 +99,8 @@ class HealthProbeServer(Startable):
         """
         Launch the probe server's background thread. Called inside each
         Tornado worker (as a Startable) after server.start(N) fork so
-        each worker gets its own fresh loop and its own SO_REUSEPORT
-        socket on the same probe port.
+        each worker gets its own fresh loop and its own socket on the
+        probe port (SO_REUSEPORT when there is more than one worker).
 
         No-op if port <= 0 (disabled).
         """
@@ -147,15 +147,18 @@ class HealthProbeServer(Startable):
         # every /api/v1/* handler so this loop can't be starved by request work.
         app: tornado.web.Application = self.make_probe_app()
 
-        # Bind the probe port with SO_REUSEPORT. Each worker's thread runs
-        # this same code, so all workers share the port; the kernel
-        # dispatches accepted connections across them.
+        # In multi-instance mode, bind the probe port with SO_REUSEPORT. Each worker's thread
+        # runs this same code, so all workers share the port; the kernel dispatches accepted
+        # connections across them. A single instance binds without SO_REUSEPORT, so that
+        # independently started servers do not share the port, and because Windows does not
+        # support SO_REUSEPORT.
         server: tornado.httpserver.HTTPServer = tornado.httpserver.HTTPServer(app)
+        reuse_port: bool = self.server_context.get_num_workers() > 1
         try:
-            server.bind(self.port, reuse_port=True)
+            server.bind(self.port, reuse_port=reuse_port)
         except (OSError, ValueError, NotImplementedError) as exc:
-            self.logger.error("HealthProbeServer failed to bind port %d (reuse_port=True): %s",
-                              self.port, exc)
+            self.logger.error("HealthProbeServer failed to bind port %d (reuse_port=%s): %s",
+                              self.port, reuse_port, exc)
             asyncio.set_event_loop(None)
             with contextlib.suppress(Exception):
                 loop.close()
@@ -208,5 +211,6 @@ class HealthProbeServer(Startable):
             ("/healthz", HealthCheckHandler, ready_data),
             ("/readyz", HealthCheckHandler, ready_data),
             ("/livez", HealthCheckHandler, live_data),
+            ("/api/v1/healthz", HealthCheckHandler, ready_data),
         ]
         return tornado.web.Application(handlers)

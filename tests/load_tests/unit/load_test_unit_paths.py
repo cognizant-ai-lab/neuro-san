@@ -15,6 +15,7 @@
 # END COPYRIGHT
 
 from os.path import join
+from pathlib import Path
 
 from neuro_san import TOP_LEVEL_DIR
 from tests.load_tests.load_test_constants import LoadTestConstants
@@ -27,6 +28,6 @@ class LoadTestUnitPaths:
     """
 
     # The neuro-san project root, the folder above the neuro_san package.
-    PROJECT_ROOT: str = TOP_LEVEL_DIR.get_file_in_basis("..")
+    PROJECT_ROOT: str = str(Path(TOP_LEVEL_DIR.get_basis()).parent)
     # The load-test fixtures folder, with one subfolder of test-case hocon files per agent.
     FIXTURES_HOCON_DIR: str = join(PROJECT_ROOT, LoadTestConstants.DEFAULT_FIXTURES_HOCON_DIR)

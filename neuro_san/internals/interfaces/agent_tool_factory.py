@@ -36,7 +36,6 @@ class AgentToolFactory:
     Having this interface breaks some circular dependencies.
     """
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     @abstractmethod
     def create_agent_activation(self,
                                 parent_run_context: RunContext,

@@ -130,8 +130,6 @@ class MiddlewareFactory:
 
         return middleware, checkpointer
 
-    # pylint: disable=too-many-arguments
-    # pylint: disable=too-many-positional-arguments
     def create_class(self, what_we_are_creating: str, create_type: Type[Any],
                      config: Dict[str, Any], sly_data: Dict[str, Any], index: int) -> Any:
         """

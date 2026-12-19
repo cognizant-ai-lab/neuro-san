@@ -40,7 +40,6 @@ class ToolboxToolCreator(ToolCreator):
     specification lives in the toolbox info file.
     """
 
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def __init__(self,
                  tool_caller: ToolCaller,
                  invocation_context: InvocationContext,

@@ -48,7 +48,6 @@ class Copyist(CodedTool):
     Implementations are expected to clean up after themselves.
     """
 
-    # pylint: disable=too-many-locals
     async def async_invoke(self, args: Dict[str, Any], sly_data: Dict[str, Any]) -> Any:
         """
         Called when the coded tool is invoked asynchronously by the agent hierarchy.
@@ -90,7 +89,15 @@ class Copyist(CodedTool):
         use_agent_name: str = copy_agent[:-6]
 
         # Restore the given agent network to find its spec dictionary
-        copy_file: str = REGISTRIES_DIR.get_file_in_basis(copy_agent)
+        try:
+            copy_file: str = REGISTRIES_DIR.get_file_in_basis(copy_agent)
+        except ValueError:
+            # The agent name tried to point outside of the registries directory.
+            # Do not log the exception text.
+            getLogger(self.__class__.__name__).error(
+                "%s rejected agent network file %s", self.__class__.__name__, copy_agent
+            )
+            return f"Agent {copy_agent} is not in the registries directory."
         restorer = AgentNetworkRestorer()
         network: AgentNetwork = restorer.restore(file_reference=copy_file)
         my_agent_spec: Dict[str, Any] = network.get_config()

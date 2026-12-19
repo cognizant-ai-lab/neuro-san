@@ -31,7 +31,6 @@ class RunContextFactory:
     Creates the correct kind of RunContext
     """
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     @staticmethod
     def create_run_context(parent_run_context: RunContext,
                            tool_caller: ToolCaller,

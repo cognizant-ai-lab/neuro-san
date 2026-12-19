@@ -10,7 +10,17 @@ recursive-exclude record_playback_llm_server *
 recursive-exclude build_scripts *
 recursive-exclude neuro_san/api/grpc/__pycache__ *
 recursive-exclude neuro_san/deploy/internal *
+# These two files are left out of the sdist, and so out of the wheel that python -m build makes from it.
+# The copy_cat and copy_cat_middleware networks will specifically fail when used from a pip-installed neuro-san.
+# This is on purpose.
+exclude neuro_san/coded_tools/copy_cat/copyist.py
+exclude neuro_san/middleware/network_copy_middleware.py
 include neuro_san/deploy/build.sh
+include neuro_san/deploy/check_disabled_middleware.py
+include neuro_san/deploy/disable_middleware.sh
+include neuro_san/deploy/disabled_anthropic_filesystem_tools.py
+include neuro_san/deploy/disabled_file_search.py
+include neuro_san/deploy/disabled_shell_tool.py
 include neuro_san/deploy/Dockerfile
 include neuro_san/deploy/entrypoint.sh
 include neuro_san/deploy/logging.hocon

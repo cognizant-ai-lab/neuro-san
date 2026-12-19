@@ -207,7 +207,6 @@ class DefaultLlmFactory(EnvironmentConfiguration, ContextTypeLlmFactory, LangCha
         llm_resources: LangChainLlmResources = self.create_llm_resources(full_config)
         return llm_resources
 
-    # pylint: disable=too-many-locals
     def create_full_llm_config(self, config: Dict[str, Any], sly_data: Dict[str, Any],
                                llm_config_schema: Dict[str, Any] = None) -> Dict[str, Any] | Set[str]:
         """

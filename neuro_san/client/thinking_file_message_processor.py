@@ -34,7 +34,6 @@ from neuro_san.message.types.chat_message_type import ChatMessageType
 from neuro_san.message.types.chat_message_type_util import ChatMessageTypeUtil
 
 
-# pylint: disable=too-many-arguments,too-many-positional-arguments
 class ThinkingFileMessageProcessor(MessageProcessor):
     """
     Processes AgentCli input by using the neuro-san streaming API.

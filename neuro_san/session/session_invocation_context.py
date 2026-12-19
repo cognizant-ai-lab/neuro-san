@@ -46,7 +46,7 @@ from neuro_san.internals.journals.journal import Journal
 from neuro_san.internals.journals.origination import Origination
 
 
-# pylint: disable=too-many-instance-attributes,too-many-public-methods
+# pylint: disable=too-many-instance-attributes
 class SessionInvocationContext(InvocationContext):
     """
     Implementation of InvocationContext which encapsulates specific policy classes that pertain to

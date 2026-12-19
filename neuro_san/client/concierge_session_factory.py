@@ -26,7 +26,6 @@ from neuro_san.session.direct_concierge_session import DirectConciergeSession
 from neuro_san.session.http_concierge_session import HttpConciergeSession
 
 
-# pylint: disable=too-many-arguments,too-many-positional-arguments
 class ConciergeSessionFactory:
     """
     Factory class for ConciregeSessions.

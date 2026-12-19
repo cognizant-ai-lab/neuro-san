@@ -33,7 +33,6 @@ class DirectConciergeSession(ConciergeSession):
     This could be used by an HTTP service.
     """
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def __init__(self,
                  network_storage: AgentStorageSource,
                  metadata: Dict[str, Any] = None,

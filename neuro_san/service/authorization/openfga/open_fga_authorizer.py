@@ -142,7 +142,6 @@ class OpenFgaAuthorizer(AbstractAuthorizer):
 
         return authorized
 
-    # pylint: disable=too-many-locals
     async def list(self, actor: Dict[str, Any], relation: str, resource: Dict[str, Any]) -> List[str]:
         """
         Return a list of resource ids that the actor has the given relation to,
@@ -216,7 +215,6 @@ class OpenFgaAuthorizer(AbstractAuthorizer):
 
         return ids
 
-    # pylint: disable=too-many-locals
     async def query(self, actor: Dict[str, Any], relation: str, resource: Dict[str, Any]) -> List[str]:
         """
         Instead of a boolean answer from authorize() above, this method gives a list

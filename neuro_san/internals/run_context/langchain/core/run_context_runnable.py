@@ -229,7 +229,7 @@ class RunContextRunnable(NeuroSanRunnable):
 
         return inputs
 
-    # pylint: disable=too-many-locals,too-many-statements
+    # pylint: disable=too-many-statements
     async def invoke_agent_chain(self, inputs: Dict[str, Any], runnable_config: Dict[str, Any], max_attempts: int,
                                  max_execution_seconds: Optional[float] = None) -> None:
         """
@@ -267,7 +267,6 @@ class RunContextRunnable(NeuroSanRunnable):
                 chain_result = self.handle_api_key_error(rate_limit_error, traceback.format_exc())
                 if chain_result is not None:
                     exception = None
-                    backtrace = None
                     break
                 await self.journal_retry_reason(rate_limit_error, "the LLM provider rate-limited the request")
                 attempts = attempts - 1
@@ -380,8 +379,6 @@ class RunContextRunnable(NeuroSanRunnable):
         # an API key problem, so return None and let the caller retry.
         if backtrace is not None and ApiKeyErrorCheck.check_for_internal_error(backtrace):
             return None
-
-
         message: Optional[str] = ApiKeyErrorCheck.check_for_api_key_exception(error)
         if message is not None:
             # Log the error with technical details for debugging purposes,
@@ -390,12 +387,10 @@ class RunContextRunnable(NeuroSanRunnable):
             # so user-supplied API key material can't leak into server logs.
             self.logger.error("API KEY error detected: %s",
                               ApiKeyErrorCheck.get_safe_log_message(error))
-
             output_dict: Dict[str, Any] = {
                 "output": message
             }
             return output_dict
-
         return None
 
     async def journal_retry_reason(self, error: Exception, reason: str):

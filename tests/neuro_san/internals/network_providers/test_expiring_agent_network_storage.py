@@ -34,7 +34,6 @@ from tests.neuro_san.internals.network_providers.recording_reservations_storage 
     import RecordingReservationsStorage
 
 
-# pylint: disable=too-many-public-methods
 class TestExpiringAgentNetworkStorage(IsolatedAsyncioTestCase):
     """
     Unit tests for ExpiringAgentNetworkStorage LRU eviction and access tracking functionality.

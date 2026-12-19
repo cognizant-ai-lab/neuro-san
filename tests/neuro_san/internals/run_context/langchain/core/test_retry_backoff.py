@@ -28,7 +28,7 @@ import httpx
 from neuro_san.internals.run_context.langchain.core.retry_backoff import RetryBackoff
 
 
-class TestRetryBackoff(IsolatedAsyncioTestCase):  # pylint: disable=too-many-public-methods
+class TestRetryBackoff(IsolatedAsyncioTestCase):
     """
     Tests for RetryBackoff: duration parsing, server retry hint extraction,
     llm_config/default_config precedence, jittered exponential backoff calculation,

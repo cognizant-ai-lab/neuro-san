@@ -25,6 +25,7 @@ from unittest.mock import patch
 
 from langchain_core.messages.ai import AIMessage
 
+from neuro_san import REGISTRIES_DIR
 from neuro_san.middleware.network_copy_middleware import NetworkCopyMiddleware
 
 
@@ -186,3 +187,46 @@ class TestNetworkCopyMiddleware(IsolatedAsyncioTestCase):
         """
         middleware: NetworkCopyMiddleware = self.make_middleware()
         assert middleware._parse_agent_name('{"agent_name": "hello_world.hocon"}') == "hello_world"
+
+    def test_restore_network_rejected_name_returns_none(self) -> None:
+        """
+        A ValueError from get_file_in_basis() gives None, and the restorer never reads the file.
+        The ValueError is simulated, so this test does not depend on the leaf-common version.
+        """
+        middleware: NetworkCopyMiddleware = self.make_middleware()
+        restorer_path: str = "neuro_san.middleware.network_copy_middleware.AgentNetworkRestorer.restore"
+        with (
+            patch.object(REGISTRIES_DIR, "get_file_in_basis", side_effect=ValueError("not under basis")),
+            patch(restorer_path) as restore,
+            self.assertLogs("NetworkCopyMiddleware", level="ERROR") as logs,
+        ):
+            network: Any = middleware._restore_network("../outside")
+
+        self.assertIsNone(network)
+        self.assertEqual(restore.call_count, 0)
+        # The log names the class and the bad file, but gives no reason or exception text.
+        log_text: str = "\n".join(logs.output)
+        self.assertIn("NetworkCopyMiddleware", log_text)
+        self.assertIn("../outside.hocon", log_text)
+        self.assertNotIn("not under basis", log_text)
+        self.assertNotIn("registries directory", log_text)
+
+    def test_restore_network_rejects_paths_outside_registries(self) -> None:
+        """
+        An agent name that points outside of the registries directory gives None,
+        and the restorer never reads the file.
+        """
+        middleware: NetworkCopyMiddleware = self.make_middleware()
+        bad_names: List[str] = ["../../etc/passwd", "/tmp/evil", "basic/../../../outside"]
+        restorer_path: str = "neuro_san.middleware.network_copy_middleware.AgentNetworkRestorer.restore"
+
+        # Each bad name must be rejected before a restore.
+        bad_name: str
+        for bad_name in bad_names:
+            with self.subTest(bad_name=bad_name):
+                with (
+                    patch(restorer_path) as restore,
+                    self.assertLogs("NetworkCopyMiddleware", level="ERROR"),
+                ):
+                    self.assertIsNone(middleware._restore_network(bad_name))
+                self.assertEqual(restore.call_count, 0)

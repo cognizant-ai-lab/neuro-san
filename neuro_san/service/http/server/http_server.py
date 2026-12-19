@@ -83,7 +83,6 @@ class HttpServer(AgentStateListener):
     Class provides simple http endpoint for neuro-san API.
     """
     # pylint: disable=too-many-instance-attributes
-    # pylint: disable=too-many-arguments, too-many-positional-arguments
 
     TIMEOUT_TO_START_SECONDS: int = 10
 
@@ -196,12 +195,14 @@ class HttpServer(AgentStateListener):
                 num_workers = os.cpu_count() or 1
             self.server_context.set_worker_info(self.server_context.get_worker_id(), num_workers)
 
-        # Bind the listening socket(s). In multi-instance mode, workers bind
-        # with reuse_port=True.
+        # Bind the listening socket(s).
+        # In multi-instance mode, workers bind with reuse_port=True.
+        # For a single instance, reuse_port=False to avoid port sharing
+        # between independently started servers.
         sockets = tornado.netutil.bind_sockets(
             self.http_port,
             backlog=self.server_config.http_connections_backlog,
-            reuse_port=self.server_config.http_reuse_port,
+            reuse_port=num_workers > 1 and self.server_config.http_reuse_port
         )
 
         worker_id: int = self.server_context.get_worker_id()
@@ -459,6 +460,7 @@ class HttpServer(AgentStateListener):
         handlers.append(("/healthz", HealthCheckHandler, ready_request_initialize_data))
         handlers.append(("/readyz", HealthCheckHandler, ready_request_initialize_data))
         handlers.append(("/livez", HealthCheckHandler, live_request_initialize_data))
+        handlers.append(("/api/v1/healthz", HealthCheckHandler, ready_request_initialize_data))
 
         # Setup handler for profiler control
         handlers.append(("/profiler", ProfilerControlHandler))

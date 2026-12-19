@@ -185,8 +185,6 @@ class JournalingCallbackHandler(AsyncCallbackHandler):
         # print(f"In on_chain_end() with {outputs}")
         return
 
-    # pylint: disable=too-many-arguments
-    # pylint: disable=too-many-positional-arguments
     async def on_tool_start(
         self,
         serialized: Dict[str, Any],

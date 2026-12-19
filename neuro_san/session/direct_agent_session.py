@@ -45,7 +45,6 @@ class DirectAgentSession(AgentSession):
     This could be used by a Flask/Quart app or a gRPC service.
     """
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def __init__(self,
                  agent_network: AgentNetwork,
                  invocation_context: Optional[SessionInvocationContext],
@@ -147,7 +146,7 @@ class DirectAgentSession(AgentSession):
 
         return response_dict
 
-    # pylint: disable=too-many-locals,too-many-statements,too-many-branches
+    # pylint: disable=too-many-statements
     def streaming_chat(self, request_dict: Dict[str, Any]) -> Generator[Dict[str, Any], None, None]:
         """
         :param request_dict: A dictionary version of the ChatRequest

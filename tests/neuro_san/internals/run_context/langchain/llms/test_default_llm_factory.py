@@ -14,7 +14,6 @@
 #
 # END COPYRIGHT
 # One test class per source class is the repo convention, so the test count grows with the class.
-# pylint: disable=too-many-public-methods
 
 import asyncio
 import os
@@ -39,7 +38,7 @@ from neuro_san.internals.run_context.utils.sly_data_llm_config_util import SlyDa
 from neuro_san.internals.utils.neuro_san_config import NeuroSanConfig
 
 
-class TestDefaultLlmFactory(TestCase):
+class TestDefaultLlmFactory(TestCase):  # pylint: disable=too-many-public-methods
     """
     Test cases for DefaultLlmFactory.create_full_llm_config() and the alias resolution behind it.
 

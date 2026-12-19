@@ -25,7 +25,6 @@ from neuro_san.session.http_service_agent_session import HttpServiceAgentSession
 from neuro_san.session.mcp_service_agent_session import McpServiceAgentSession
 
 
-# pylint: disable=too-many-arguments,too-many-positional-arguments
 class AgentSessionFactory:
     """
     Factory class for agent sessions.
