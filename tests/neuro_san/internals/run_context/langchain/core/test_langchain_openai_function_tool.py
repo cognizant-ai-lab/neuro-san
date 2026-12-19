@@ -15,6 +15,8 @@
 #
 # END COPYRIGHT
 
+from typing import Any
+from typing import Dict
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
@@ -129,6 +131,81 @@ class TestLangChainOpenAIFunctionTool(IsolatedAsyncioTestCase):
         tool = LangChainOpenAIFunctionTool.from_function_json(function_json, MagicMock())
         self.assertIsNotNone(tool.args_schema)
         self.assertTrue(issubclass(tool.args_schema, BaseModel))
+
+    def test_empty_properties_builds_explicit_empty_args_schema(self) -> None:
+        """
+        An explicit "parameters": {"type": "object", "properties": {}} block
+        representing a zero-argument tool must build an explicit, empty args_schema
+        rather than raising a ToolSpecError.
+        """
+        function_json: Dict[str, Any] = {
+            "name": "zero_arg_tool",
+            "description": "A tool that takes no arguments.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+            },
+        }
+        tool: LangChainOpenAIFunctionTool = LangChainOpenAIFunctionTool.from_function_json(
+            function_json, MagicMock()
+        )
+        self.assertIsNotNone(tool.args_schema)
+        self.assertEqual(len(tool.args_schema.model_fields), 0)
+
+    def test_empty_properties_with_empty_required_builds_explicit_empty_args_schema(self) -> None:
+        """
+        An explicit parameters block with empty properties and empty required list
+        builds an empty args_schema that can be instantiated with no arguments.
+        """
+        function_json: Dict[str, Any] = {
+            "name": "zero_arg_tool_with_required",
+            "description": "Zero argument tool with empty required list.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+            },
+        }
+        tool: LangChainOpenAIFunctionTool = LangChainOpenAIFunctionTool.from_function_json(
+            function_json, MagicMock()
+        )
+        self.assertIsNotNone(tool.args_schema)
+        self.assertEqual(len(tool.args_schema.model_fields), 0)
+        # Verify schema can be instantiated with no arguments
+        instance: BaseModel = tool.args_schema()
+        self.assertIsNotNone(instance)
+
+    def test_empty_properties_with_unsupported_dialect_key_raises_tool_spec_error(self) -> None:
+        """
+        A parameters block with empty properties plus an unsupported JSON Schema dialect key
+        (e.g. additionalProperties) is rejected as invalid rather than accepted as zero-arg.
+        """
+        function_json: Dict[str, Any] = {
+            "name": "unsupported_dialect_tool",
+            "description": "Tool declaring an unsupported schema dialect.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {"type": "string"},
+            },
+        }
+        with self.assertRaisesRegex(ToolSpecError, "at least one argument dictionary"):
+            LangChainOpenAIFunctionTool.from_function_json(function_json, MagicMock())
+
+    def test_non_dict_properties_raises_tool_spec_error(self) -> None:
+        """
+        A parameters block whose properties field is not a dictionary raises ToolSpecError.
+        """
+        function_json: Dict[str, Any] = {
+            "name": "bad_properties_tool",
+            "description": "Tool with non-dict properties.",
+            "parameters": {
+                "type": "object",
+                "properties": ["not", "a", "dict"],
+            },
+        }
+        with self.assertRaisesRegex(ToolSpecError, "needs to have a properties dictionary"):
+            LangChainOpenAIFunctionTool.from_function_json(function_json, MagicMock())
 
     def test_non_dict_parameters_raises_tool_spec_error(self):
         """

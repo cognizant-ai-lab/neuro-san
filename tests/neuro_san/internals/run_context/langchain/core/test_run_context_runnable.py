@@ -44,6 +44,7 @@ from openai import RateLimitError
 
 from neuro_san.internals.run_context.langchain.journaling.journaling_callback_handler import JournalingCallbackHandler
 
+from neuro_san.internals.run_context.langchain.core.retry_backoff import RetryBackoff
 from neuro_san.internals.run_context.langchain.core.run_context_runnable import RunContextRunnable
 from neuro_san.message.types.agent_framework_message import AgentFrameworkMessage
 from neuro_san.message.utils.content_utils import ContentUtils
@@ -57,7 +58,7 @@ from tests.neuro_san.internals.run_context.langchain.core.run_context_runnable_t
 # One test module per class is the repo convention, and RunContextRunnable
 # has many independent branches to pin, so the test count exceeds pylint's
 # default of 20 public methods.
-class TestRunContextRunnable(IsolatedAsyncioTestCase):
+class TestRunContextRunnable(IsolatedAsyncioTestCase):  # pylint: disable=too-many-public-methods
     """
     Tests for RunContextRunnable: the capture-side projection of list-form
     (block) content in parse_chain_result, and the surfacing of
@@ -80,6 +81,14 @@ class TestRunContextRunnable(IsolatedAsyncioTestCase):
     as the chain streams, before the answer is journaled. ToolExchangeRecorder's
     own tests cover how the rounds are found and paired.
     """
+
+    def setUp(self) -> None:
+        """
+        Isolate tests from real backoff sleep delays.
+        """
+        sleep_patcher = patch.object(RetryBackoff, "do_sleep", new_callable=AsyncMock)
+        sleep_patcher.start()
+        self.addCleanup(sleep_patcher.stop)
 
     @staticmethod
     def _record(written: List[BaseMessage], message: BaseMessage, *_args: Any, **_kwargs: Any) -> None:

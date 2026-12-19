@@ -348,7 +348,8 @@ A dictionary that describes the default configuration for any agent's `llm_confi
 you to tweak the default to your own preferred least common denominator.
 
 Any combination of [`llm_config`](./agent_hocon_reference.md#llm_config) and/or [`args`](#args)
-can be specified here.
+can be specified here, including retry backoff defaults (`retry_base_delay_seconds`,
+`retry_max_delay_seconds`, and `retry_quota_cap_seconds`).
 
 ## Provider-Specific Arguments
 
