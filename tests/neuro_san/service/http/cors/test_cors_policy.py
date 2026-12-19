@@ -40,15 +40,15 @@ class TestCorsPolicy(unittest.TestCase):
         """A service that names no origin is left as the same-origin rule has it."""
         policy: CorsPolicy = CorsPolicy()
         self.assertFalse(policy.is_enabled())
-        self.assertFalse(policy.allows(self.CONSOLE))
+        self.assertFalse(policy.is_origin_allowed(self.CONSOLE))
         self.assertEqual({}, policy.response_headers(self.CONSOLE))
         self.assertEqual({}, policy.preflight_headers(self.CONSOLE, self.METHODS, self.HEADERS))
 
     def test_only_a_named_origin_is_admitted(self):
         """Every page but the named one stays refused, which is the point."""
         policy: CorsPolicy = CorsPolicy([self.CONSOLE])
-        self.assertTrue(policy.allows(self.CONSOLE))
-        self.assertFalse(policy.allows(self.OTHER))
+        self.assertTrue(policy.is_origin_allowed(self.CONSOLE))
+        self.assertFalse(policy.is_origin_allowed(self.OTHER))
         headers: Dict[str, str] = policy.response_headers(self.OTHER)
         self.assertIsNone(headers.get("Access-Control-Allow-Origin"))
 
@@ -79,11 +79,11 @@ class TestCorsPolicy(unittest.TestCase):
         """A neuro-san process, a client library and a script send no Origin, so
         a named list has nothing to match and grants nothing."""
         policy: CorsPolicy = CorsPolicy([self.CONSOLE])
-        self.assertFalse(policy.allows(""))
+        self.assertFalse(policy.is_origin_allowed(""))
         named: Dict[str, str] = policy.response_headers("")
         self.assertIsNone(named.get("Access-Control-Allow-Origin"))
         wildcard: CorsPolicy = CorsPolicy([CorsPolicy.WILDCARD])
-        self.assertFalse(wildcard.allows(""))
+        self.assertFalse(wildcard.is_origin_allowed(""))
 
     def test_the_wildcard_answers_every_caller_the_same(self):
         """An answer that carried the wildcard only when an Origin arrived would
@@ -99,26 +99,26 @@ class TestCorsPolicy(unittest.TestCase):
     def test_an_origin_is_matched_whatever_its_case_or_trailing_slash(self):
         """An operator writes an origin by hand; a browser does not."""
         policy: CorsPolicy = CorsPolicy(["HTTPS://Console.Example.com/"])
-        self.assertTrue(policy.allows(self.CONSOLE))
+        self.assertTrue(policy.is_origin_allowed(self.CONSOLE))
 
     def test_the_default_port_names_the_same_origin(self):
         """A browser leaves the scheme's default port out of the Origin header."""
         https_policy: CorsPolicy = CorsPolicy(["https://alpha.example:443"])
-        self.assertTrue(https_policy.allows("https://alpha.example"))
+        self.assertTrue(https_policy.is_origin_allowed("https://alpha.example"))
         http_policy: CorsPolicy = CorsPolicy(["http://beta.example:80"])
-        self.assertTrue(http_policy.allows("http://beta.example"))
+        self.assertTrue(http_policy.is_origin_allowed("http://beta.example"))
 
     def test_a_port_that_is_not_the_default_is_part_of_the_origin(self):
         """Two services on one host are two origins."""
         policy: CorsPolicy = CorsPolicy(["http://localhost:8080"])
-        self.assertTrue(policy.allows("http://localhost:8080"))
-        self.assertFalse(policy.allows("http://localhost:8081"))
+        self.assertTrue(policy.is_origin_allowed("http://localhost:8080"))
+        self.assertFalse(policy.is_origin_allowed("http://localhost:8081"))
 
     def test_origins_are_read_from_one_comma_separated_value(self):
         """One setting carries the whole list, with blank entries ignored."""
         policy: CorsPolicy = CorsPolicy.from_text(f" {self.CONSOLE} , ,{self.OTHER} ")
-        self.assertTrue(policy.allows(self.CONSOLE))
-        self.assertTrue(policy.allows(self.OTHER))
+        self.assertTrue(policy.is_origin_allowed(self.CONSOLE))
+        self.assertTrue(policy.is_origin_allowed(self.OTHER))
 
     def test_an_empty_setting_admits_nothing(self):
         """An unset or blank value leaves the service closed to browsers."""

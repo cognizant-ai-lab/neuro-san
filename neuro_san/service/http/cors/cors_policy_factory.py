@@ -19,12 +19,14 @@ from logging import Logger
 from logging import getLogger
 from typing import Optional
 
+from leaf_common.logging.log_once import LogOnce
+
 from neuro_san.internals.utils.neuro_san_config import NeuroSanConfig
 from neuro_san.service.http.cors.content_type_policy import ContentTypePolicy
 from neuro_san.service.http.cors.cors_policy import CorsPolicy
 
 
-class CorsConfig:
+class CorsPolicyFactory:
     """
     Reads the operator's cross-origin settings and builds the policies from them.
 
@@ -65,27 +67,29 @@ class CorsConfig:
     )
 
     @staticmethod
-    def policy() -> CorsPolicy:
+    def create_cors_policy() -> CorsPolicy:
         """
         Build the policy this service runs with.
 
         :return: The policy, which admits nothing when neither setting is set.
         """
-        named: Optional[str] = NeuroSanConfig.get_non_empty(CorsConfig.ORIGINS_KEY)
+        named: Optional[str] = NeuroSanConfig.get_non_empty(CorsPolicyFactory.ORIGINS_KEY)
         if named:
             return CorsPolicy.from_text(named)
-        if NeuroSanConfig.get_bool(CorsConfig.LEGACY_WILDCARD_KEY):
-            logger: Logger = getLogger(CorsConfig.__name__)
-            logger.warning(CorsConfig.DEPRECATION_MESSAGE)
+        if NeuroSanConfig.get_bool(CorsPolicyFactory.LEGACY_WILDCARD_KEY):
+            logger: Logger = getLogger(CorsPolicyFactory.__name__)
+            log_once: LogOnce = LogOnce(logger)
+            log_once.warning(CorsPolicyFactory.DEPRECATION_MESSAGE)
             return CorsPolicy([CorsPolicy.WILDCARD])
         return CorsPolicy()
 
     @staticmethod
-    def content_type_policy() -> ContentTypePolicy:
+    def create_content_type_policy(content_type: Optional[str]) -> ContentTypePolicy:
         """
         Build the content type rule this service runs with.
 
+        :param content_type: The value of the request's Content-Type header, or None when the request has no body.
         :return: The rule, which is enforced unless an operator turns it off.
         """
-        enforced: bool = NeuroSanConfig.get_bool(CorsConfig.REQUIRE_JSON_KEY)
-        return ContentTypePolicy(enforced)
+        enforced: bool = NeuroSanConfig.get_bool(CorsPolicyFactory.REQUIRE_JSON_KEY)
+        return ContentTypePolicy(content_type, enforced)

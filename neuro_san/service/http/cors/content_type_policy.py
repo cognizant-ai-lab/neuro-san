@@ -16,6 +16,7 @@
 # END COPYRIGHT
 
 from typing import List
+from typing import Optional
 
 
 class ContentTypePolicy:
@@ -55,14 +56,18 @@ class ContentTypePolicy:
     # asking the service first.
     CHECKED_METHODS: List[str] = ["POST"]
 
-    def __init__(self, enforced: bool = True):
+    def __init__(self, content_type: Optional[str], enforced: bool = True):
         """
         Constructor
-
+        :param content_type: The Content-Type header of the request.
         :param enforced: False lets every content type through, for an operator
                          whose own pages have not moved to JSON bodies yet.
         """
         self.enforced: bool = enforced
+        text: str = str(content_type or "")
+        parts: List[str] = text.split(";")
+        first: str = parts[0]
+        self.content_type: str = first.strip().lower()
 
     def is_enforced(self) -> bool:
         """
@@ -72,44 +77,24 @@ class ContentTypePolicy:
         """
         return self.enforced
 
-    @staticmethod
-    def media_type(content_type: str) -> str:
-        """
-        Take the media type out of a Content-Type header.
-
-        The header carries parameters after a semicolon, as in
-        "text/plain;charset=UTF-8", and only the part before it names a format.
-
-        :param content_type: The value of the request's Content-Type header.
-        :return: The media type in lower case, or "" when there is none.
-        """
-        text: str = str(content_type or "")
-        parts: List[str] = text.split(";")
-        first: str = parts[0]
-        return first.strip().lower()
-
-    @staticmethod
-    def is_json(content_type: str) -> bool:
+    def is_json(self) -> bool:
         """
         Report whether a Content-Type names a JSON body.
 
-        :param content_type: The value of the request's Content-Type header.
         :return: True for application/json, and for a media type built on JSON
                  with the +json suffix, as in application/vnd.example+json.
         """
-        media: str = ContentTypePolicy.media_type(content_type)
-        if media == ContentTypePolicy.JSON_MEDIA_TYPE:
+        if self.content_type == ContentTypePolicy.JSON_MEDIA_TYPE:
             return True
-        return media.endswith(ContentTypePolicy.JSON_SUFFIX)
+        return self.content_type.endswith(ContentTypePolicy.JSON_SUFFIX)
 
-    def allows(self, method: str, origin: str, content_type: str) -> bool:
+    def allows_content_type(self, method: str, origin: str) -> bool:
         """
         Report whether a request may be acted on.
 
         :param method: The request's HTTP method.
         :param origin: The value of the request's Origin header, which is ""
                        when the caller is not a browser.
-        :param content_type: The value of the request's Content-Type header.
         :return: True when the request may go through to the endpoint.
         """
         if not self.enforced:
@@ -120,4 +105,4 @@ class ContentTypePolicy:
         sender: str = str(origin or "").strip()
         if not sender:
             return True
-        return ContentTypePolicy.is_json(content_type)
+        return self.is_json()

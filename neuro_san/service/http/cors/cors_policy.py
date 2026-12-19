@@ -20,13 +20,15 @@ from typing import List
 from typing import Optional
 from typing import Tuple
 
+from __future__ import annotations
+
 
 class CorsPolicy:
     """
     The cross-origin rules the neuro-san HTTP service answers with.
 
     A browser page that calls this service is on an origin of its own, so the
-    browser asks permission before the call and checks the answer afterwards.
+    browser asks permission before the call and checks the answer after it.
     Nothing of that concerns a neuro-san process, a client library or a script,
     none of which read these headers at all, which is why the policy admits
     nothing until an operator names the origins to admit.
@@ -76,7 +78,7 @@ class CorsPolicy:
                 self.origins.append(normal)
 
     @staticmethod
-    def from_text(text: Optional[str]) -> "CorsPolicy":
+    def from_text(text: Optional[str]) -> CorsPolicy:
         """
         Build a policy from one configured value listing the origins.
 
@@ -140,7 +142,7 @@ class CorsPolicy:
         has_named: bool = bool(self.origins)
         return self.allow_any or has_named
 
-    def allows(self, origin: str) -> bool:
+    def is_origin_allowed(self, origin: str) -> bool:
         """
         Report whether a page on one origin may read this service's answers.
 
@@ -190,7 +192,7 @@ class CorsPolicy:
             return headers
         # The answer differs by origin, so caches must key on the header.
         headers["Vary"] = "Origin"
-        admitted: bool = self.allows(origin)
+        admitted: bool = self.is_origin_allowed(origin)
         if not admitted:
             return headers
         normal: str = CorsPolicy.normalize(origin)
@@ -210,7 +212,7 @@ class CorsPolicy:
                  admitted.
         """
         headers: Dict[str, str] = self.response_headers(origin)
-        admitted: bool = self.allows(origin)
+        admitted: bool = self.is_origin_allowed(origin)
         if not admitted:
             return headers
         headers["Access-Control-Allow-Methods"] = ", ".join(methods)

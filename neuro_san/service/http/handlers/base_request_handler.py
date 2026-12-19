@@ -40,7 +40,7 @@ from neuro_san.service.interfaces.agent_authorizer import AgentAuthorizer
 from neuro_san.service.utils.request_util import RequestUtil
 from neuro_san.service.utils.server_context import ServerContext
 from neuro_san.service.http.cors.content_type_policy import ContentTypePolicy
-from neuro_san.service.http.cors.cors_config import CorsConfig
+from neuro_san.service.http.cors.cors_policy_factory import CorsPolicyFactory
 from neuro_san.service.http.logging.http_logger import HttpLogger
 
 
@@ -247,7 +247,7 @@ class BaseRequestHandler(RequestHandler):
         self.logger.debug(self.get_metadata(), "[%d] [REQUEST RECEIVED] %s %s",
                           self.worker_id, self.request.method, self.request.uri)
 
-        if not self.content_type_allowed():
+        if not self.is_content_type_allowed():
             self.logger.warning(self.get_metadata(),
                                 "[%d] Refused %s %s: a browser page sent the content type %s",
                                 self.worker_id, self.request.method, self.request.uri,
@@ -256,7 +256,7 @@ class BaseRequestHandler(RequestHandler):
                            BaseRequestHandler.UNSUPPORTED_CONTENT_TYPE_MESSAGE)
             return
 
-    def content_type_allowed(self) -> bool:
+    def is_content_type_allowed(self) -> bool:
         """
         Report whether this request's content type lets it reach the endpoint.
 
@@ -265,10 +265,10 @@ class BaseRequestHandler(RequestHandler):
 
         :return: True when the request may go through.
         """
-        policy: ContentTypePolicy = CorsConfig.content_type_policy()
         origin: str = self.request.headers.get(BaseRequestHandler.ORIGIN_HEADER, "")
         content_type: str = self.request.headers.get(BaseRequestHandler.CONTENT_TYPE_HEADER, "")
-        return policy.allows(self.request.method, origin, content_type)
+        policy: ContentTypePolicy = CorsPolicyFactory.create_content_type_policy(content_type)
+        return policy.allows_content_type(self.request.method, origin)
 
     def do_finish(self, status_code: HTTPStatus = HTTPStatus.OK, err_message: Optional[str] = None):
         """
