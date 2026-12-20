@@ -145,19 +145,19 @@ class ToolRequestValidator(DictionaryValidator):
         item_schema: Dict[str, Any] = schemas.get(root_item, {})
         if not item_schema:
             raise ValueError(f"No schema found for {root_item}")
-        result["components"] = {"schemas": copy.deepcopy(schemas)}
+        components: Dict[str, Any] = copy.deepcopy(schemas)
+        result["components"] = {"schemas": components}
         referenced_defs = self._get_all_defs(root_item, schemas)
+        one_schema: str
         # To reduce the overall size of the resulting schema,
         # remove all schemas that are not referenced by the root item.
         for one_schema in schemas:
             if one_schema not in referenced_defs:
-                del result["components"]["schemas"][one_schema]
-        # Add required properties to the root schema
-        root_schema = result["components"]["schemas"][root_item]
-        root_schema["required"] = [required_property]
-        # Make tool call schema strict - no additional properties allowed
-        root_schema["additionalProperties"] = False
-        # MCP requires a top-level object type, and draft-07 ignores siblings of $ref.
+                del components[one_schema]
+        # MCP requires an object and OpenAI rejects top-level allOf in tool parameters.
+        root_schema: Dict[str, Any] = components.get(root_item)
         result["type"] = "object"
-        result["allOf"] = [{"$ref": f"#/components/schemas/{root_item}"}]
+        result["properties"] = root_schema.get("properties", {})
+        result["required"] = [required_property]
+        result["additionalProperties"] = False
         return result

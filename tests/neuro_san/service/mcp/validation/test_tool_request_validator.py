@@ -72,11 +72,21 @@ class TestToolRequestValidator(TestCase):
         schema: Dict[str, Any] = validator.get_request_schema()
 
         self.assertEqual(schema.get("type"), "object")
-        self.assertEqual(schema.get("allOf"), [{"$ref": "#/components/schemas/ChatRequest"}])
-        self.assertEqual(sorted(schema["components"]["schemas"]), self.CHAT_REQUEST_COMPONENTS)
-        chat_request: Dict[str, Any] = schema["components"]["schemas"]["ChatRequest"]
-        self.assertEqual(chat_request.get("required"), ["user_message"])
-        self.assertIs(chat_request.get("additionalProperties"), False)
+        self.assertNotIn("$ref", schema)
+        self.assertNotIn("allOf", schema)
+        components: Dict[str, Any] = schema.get("components", {}).get("schemas", {})
+        self.assertEqual(sorted(components), self.CHAT_REQUEST_COMPONENTS)
+        self.assertEqual(schema.get("properties"), components.get("ChatRequest", {}).get("properties"))
+        self.assertEqual(schema.get("required"), ["user_message"])
+        self.assertIs(schema.get("additionalProperties"), False)
+
+    def test_rejects_missing_user_message_and_unknown_arguments(self) -> None:
+        """
+        Reject requests that omit user_message or include an unknown top-level argument.
+        """
+        validator: ToolRequestValidator = self.make_validator()
+        self.assertIsNotNone(validator.validate({}))
+        self.assertIsNotNone(validator.validate({"user_message": {"text": "hello"}, "input": "hello"}))
 
     def test_chat_message_advertises_content_blocks(self) -> None:
         """
