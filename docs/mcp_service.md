@@ -297,8 +297,11 @@ replicated from neuro-san OpenAPI specification:
                       }
                     }
                   }
-              },                
-              "$ref": "#/components/schemas/ChatRequest"
+              },
+              "type": "object",
+              "allOf": [
+                {"$ref": "#/components/schemas/ChatRequest"}
+              ]
             }
     }
     ```
@@ -364,27 +367,36 @@ Server response: HTTP 202 if connection activated successfully.
       -d '{"jsonrpc":"2.0","id":3,"method":"tools/list","params":{}}'
     ```
 
-Server response body:
+The server returns the following response for a single `hello_world` tool. The example shortens the description
+and omits optional properties and supporting schema definitions for brevity. Each call requires `user_message`.
+The server rejects unknown top-level arguments.
 
     ```json
     {
       "jsonrpc": "2.0",
-      "id": 1,
+      "id": 3,
       "result": {
         "tools": [
           {
             "name": "hello_world",
-            "description": "\nI can help you to make a terse announcement.\nTell me what your target audience is, and what sentiment you would like to relate.\n",
+            "description": "I can help you to make a terse announcement.",
             "inputSchema": {
-              "type": "object",
-              "properties": {
-                "input": {
-                  "type": "string",
-                  "description": "text input for chat request"
+              "components": {
+                "schemas": {
+                  "ChatMessage": {"type": "object", "properties": {"text": {"type": "string"}}},
+                  "ChatRequest": {
+                    "type": "object",
+                    "properties": {
+                      "user_message": {"$ref": "#/components/schemas/ChatMessage"}
+                    },
+                    "required": ["user_message"],
+                    "additionalProperties": false
+                  }
                 }
               },
-              "required": [
-                "input"
+              "type": "object",
+              "allOf": [
+                {"$ref": "#/components/schemas/ChatRequest"}
               ]
             }
           }

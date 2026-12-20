@@ -71,7 +71,8 @@ class TestToolRequestValidator(TestCase):
         validator: ToolRequestValidator = self.make_validator()
         schema: Dict[str, Any] = validator.get_request_schema()
 
-        self.assertEqual(schema.get("$ref"), "#/components/schemas/ChatRequest")
+        self.assertEqual(schema.get("type"), "object")
+        self.assertEqual(schema.get("allOf"), [{"$ref": "#/components/schemas/ChatRequest"}])
         self.assertEqual(sorted(schema["components"]["schemas"]), self.CHAT_REQUEST_COMPONENTS)
         chat_request: Dict[str, Any] = schema["components"]["schemas"]["ChatRequest"]
         self.assertEqual(chat_request.get("required"), ["user_message"])

@@ -157,5 +157,7 @@ class ToolRequestValidator(DictionaryValidator):
         root_schema["required"] = [required_property]
         # Make tool call schema strict - no additional properties allowed
         root_schema["additionalProperties"] = False
-        result["$ref"] = f"#/components/schemas/{root_item}"
+        # MCP requires a top-level object type, and draft-07 ignores siblings of $ref.
+        result["type"] = "object"
+        result["allOf"] = [{"$ref": f"#/components/schemas/{root_item}"}]
         return result
