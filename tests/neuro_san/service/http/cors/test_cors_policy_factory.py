@@ -21,18 +21,32 @@ import os
 import unittest
 from unittest import mock
 
+from leaf_common.logging.log_once import LogOnce
+
 from neuro_san.internals.utils.neuro_san_config import NeuroSanConfig
 from neuro_san.service.http.cors.content_type_policy import ContentTypePolicy
-from neuro_san.service.http.cors.cors_config import CorsPolicyFactory
 from neuro_san.service.http.cors.cors_policy import CorsPolicy
+from neuro_san.service.http.cors.cors_policy_factory import CorsPolicyFactory
 
 
-class TestCorsConfig(unittest.TestCase):
+class TestCorsPolicyFactory(unittest.TestCase):
     """
     Which policy the operator's settings produce.
     """
 
     CONSOLE: str = "https://console.example.com"
+
+    def setUp(self):
+        """
+        Give each test its own record of what LogOnce has already emitted.
+
+        LogOnce keeps the message signatures it has logged in a dictionary that
+        every instance in the process shares, so without this the second test to
+        ask for the deprecation warning would find it already spent.
+        """
+        patch: mock._patch_dict = mock.patch.dict(LogOnce.SEEN_LOGGING_SIGNATURES, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def settings(self, origins: Optional[str], legacy: bool) -> mock._patch:
         """
@@ -97,13 +111,13 @@ class TestCorsConfig(unittest.TestCase):
         refuses the cross-origin post that needs no preflight."""
         with mock.patch.dict(os.environ):
             os.environ.pop("AGENT_REQUIRE_JSON_CONTENT_TYPE", None)
-            policy: ContentTypePolicy = CorsPolicyFactory.create_content_type_policy()
+            policy: ContentTypePolicy = CorsPolicyFactory.create_content_type_policy(None)
         self.assertTrue(policy.is_enforced())
 
     def test_an_operator_can_turn_the_content_type_rule_off(self):
         """The way out for a deployment whose own pages have not moved to JSON."""
         with mock.patch.object(NeuroSanConfig, "get_bool", mock.MagicMock(return_value=False)):
-            policy: ContentTypePolicy = CorsPolicyFactory.create_content_type_policy()
+            policy: ContentTypePolicy = CorsPolicyFactory.create_content_type_policy(None)
         self.assertFalse(policy.is_enforced())
 
 
