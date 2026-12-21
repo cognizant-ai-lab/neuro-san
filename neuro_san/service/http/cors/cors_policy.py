@@ -55,7 +55,7 @@ class CorsPolicy:
 
     PREFLIGHT_MAX_AGE_SECONDS: int = 600
 
-    def __init__(self, origins: Optional[List[str]] = None):
+    def __init__(self, origins: Optional[List[str]] = None) -> None:
         """
         Constructor
 

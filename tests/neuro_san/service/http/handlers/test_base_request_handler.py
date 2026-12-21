@@ -118,7 +118,7 @@ class TestBaseRequestHandler(AsyncHTTPTestCase):
         answer: Dict[str, Any] = json.loads(response.body)
         return answer.get("status", "") == ProbeRequestHandler.REACHED
 
-    def test_a_page_posting_the_fetch_default_never_reaches_the_endpoint(self):
+    def test_a_page_posting_the_fetch_default_never_reaches_the_endpoint(self) -> None:
         """
         The finding this rule exists for: fetch() with a string body picks
         text/plain, which needs no preflight, so a page on any origin would
@@ -128,34 +128,34 @@ class TestBaseRequestHandler(AsyncHTTPTestCase):
         self.assertEqual(415, response.code)
         self.assertFalse(self.reached_endpoint(response))
 
-    def test_a_refused_page_is_told_why(self):
+    def test_a_refused_page_is_told_why(self) -> None:
         """An operator reading a browser console needs the reason, since the
         request is well formed and the body parses."""
         response: HTTPResponse = self.post_probe(self.PAGE, self.FETCH_DEFAULT)
         answer: Dict[str, Any] = json.loads(response.body)
         self.assertIn("Content-Type", answer.get("error", ""))
 
-    def test_a_page_posting_a_form_body_never_reaches_the_endpoint(self):
+    def test_a_page_posting_a_form_body_never_reaches_the_endpoint(self) -> None:
         """The other way to post cross-origin without asking: a plain HTML
         form, which needs no script at all."""
         response: HTTPResponse = self.post_probe(self.PAGE, self.FORM)
         self.assertEqual(415, response.code)
 
-    def test_a_page_posting_json_reaches_the_endpoint(self):
+    def test_a_page_posting_json_reaches_the_endpoint(self) -> None:
         """The browser asks before sending this, so the CORS policy has already
         decided whether the call may happen."""
         response: HTTPResponse = self.post_probe(self.PAGE, self.JSON)
         self.assertEqual(200, response.code)
         self.assertTrue(self.reached_endpoint(response))
 
-    def test_a_caller_with_no_origin_reaches_the_endpoint(self):
+    def test_a_caller_with_no_origin_reaches_the_endpoint(self) -> None:
         """A process, a client library or a curl command is no browser, so an
         existing deployment keeps working whatever it sends."""
         response: HTTPResponse = self.post_probe(None, self.FORM)
         self.assertEqual(200, response.code)
         self.assertTrue(self.reached_endpoint(response))
 
-    def test_a_page_making_a_plain_get_reaches_the_endpoint(self):
+    def test_a_page_making_a_plain_get_reaches_the_endpoint(self) -> None:
         """A GET carries no body and no content type, and the read endpoints of
         the agent API are GETs."""
         response: HTTPResponse = self.fetch("/probe/ok", method="GET",
@@ -164,7 +164,7 @@ class TestBaseRequestHandler(AsyncHTTPTestCase):
         self.assertEqual(200, response.code)
         self.assertTrue(self.reached_endpoint(response))
 
-    def test_an_operator_can_turn_the_rule_off(self):
+    def test_an_operator_can_turn_the_rule_off(self) -> None:
         """The way out for a deployment whose own pages have not moved to JSON,
         which must keep working while they do."""
         os.environ[TestBaseRequestHandler.REQUIRE_JSON_VARIABLE] = "false"

@@ -36,7 +36,7 @@ class TestCorsPolicyFactory(unittest.TestCase):
 
     CONSOLE: str = "https://console.example.com"
 
-    def setUp(self):
+    def setUp(self) -> None:
         """
         Give each test its own record of what LogOnce has already emitted.
 
@@ -60,14 +60,14 @@ class TestCorsPolicyFactory(unittest.TestCase):
                                    get_non_empty=mock.MagicMock(return_value=origins),
                                    get_bool=mock.MagicMock(return_value=legacy))
 
-    def test_a_service_with_neither_setting_admits_nothing(self):
+    def test_a_service_with_neither_setting_admits_nothing(self) -> None:
         """The default, and the right one for a service with no caller
         authentication: a browser page gets no permission."""
         with self.settings(None, False):
             policy: CorsPolicy = CorsPolicyFactory.create_cors_policy()
         self.assertFalse(policy.is_enabled())
 
-    def test_named_origins_become_the_policy(self):
+    def test_named_origins_become_the_policy(self) -> None:
         """The setting to use, and the only one that admits a page without
         admitting every page."""
         with self.settings(f"{self.CONSOLE},https://other.example.com", False):
@@ -76,14 +76,14 @@ class TestCorsPolicyFactory(unittest.TestCase):
         self.assertTrue(policy.is_origin_allowed("https://other.example.com"))
         self.assertFalse(policy.is_origin_allowed("https://elsewhere.example.com"))
 
-    def test_the_old_flag_still_admits_every_origin(self):
+    def test_the_old_flag_still_admits_every_origin(self) -> None:
         """An existing deployment keeps working across the upgrade."""
         with self.settings(None, True):
             with self.assertLogs(CorsPolicyFactory.__name__, level="WARNING"):
                 policy: CorsPolicy = CorsPolicyFactory.create_cors_policy()
         self.assertTrue(policy.is_origin_allowed("https://anywhere.example.com"))
 
-    def test_the_old_flag_is_reported_as_deprecated(self):
+    def test_the_old_flag_is_reported_as_deprecated(self) -> None:
         """It admits every page a browser visits, which an operator should be
         told rather than left to discover."""
         with self.settings(None, True):
@@ -91,7 +91,7 @@ class TestCorsPolicyFactory(unittest.TestCase):
                 CorsPolicyFactory.create_cors_policy()
         self.assertIn("AGENT_ALLOW_CORS_ORIGINS", "".join(caught.output))
 
-    def test_named_origins_win_over_the_old_flag(self):
+    def test_named_origins_win_over_the_old_flag(self) -> None:
         """An operator who has named origins has already made the choice, and
         must not be widened back to every origin by a flag left behind."""
         with self.settings(self.CONSOLE, True):
@@ -99,14 +99,14 @@ class TestCorsPolicyFactory(unittest.TestCase):
         self.assertTrue(policy.is_origin_allowed(self.CONSOLE))
         self.assertFalse(policy.is_origin_allowed("https://elsewhere.example.com"))
 
-    def test_the_settings_are_read_by_their_documented_names(self):
+    def test_the_settings_are_read_by_their_documented_names(self) -> None:
         """A key that does not match the config declaration reads as unset, and
         the service would be closed or open for the wrong reason."""
         self.assertEqual("service.http.AGENT_ALLOW_CORS_ORIGINS", CorsPolicyFactory.ORIGINS_KEY)
         self.assertEqual("service.http.AGENT_ALLOW_CORS_HEADERS", CorsPolicyFactory.LEGACY_WILDCARD_KEY)
         self.assertEqual("service.http.AGENT_REQUIRE_JSON_CONTENT_TYPE", CorsPolicyFactory.REQUIRE_JSON_KEY)
 
-    def test_the_content_type_rule_is_enforced_out_of_the_box(self):
+    def test_the_content_type_rule_is_enforced_out_of_the_box(self) -> None:
         """Its declared default is "true", so a service nobody configured still
         refuses the cross-origin post that needs no preflight."""
         with mock.patch.dict(os.environ):
@@ -114,7 +114,7 @@ class TestCorsPolicyFactory(unittest.TestCase):
             policy: ContentTypePolicy = CorsPolicyFactory.create_content_type_policy(None)
         self.assertTrue(policy.is_enforced())
 
-    def test_an_operator_can_turn_the_content_type_rule_off(self):
+    def test_an_operator_can_turn_the_content_type_rule_off(self) -> None:
         """The way out for a deployment whose own pages have not moved to JSON."""
         with mock.patch.object(NeuroSanConfig, "get_bool", mock.MagicMock(return_value=False)):
             policy: ContentTypePolicy = CorsPolicyFactory.create_content_type_policy(None)

@@ -31,7 +31,7 @@ class ProbeRequestHandler(BaseRequestHandler):
 
     REACHED: str = "reached"
 
-    async def get(self, _mode: str):
+    async def get(self, _mode: str) -> None:
         """
         Answer a GET, saying the endpoint itself ran.
 
@@ -41,7 +41,7 @@ class ProbeRequestHandler(BaseRequestHandler):
         self.write({"status": ProbeRequestHandler.REACHED})
         self.do_finish()
 
-    async def post(self, _mode: str):
+    async def post(self, _mode: str) -> None:
         """
         Answer a POST, saying the endpoint itself ran.
 

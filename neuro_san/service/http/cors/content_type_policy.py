@@ -56,7 +56,7 @@ class ContentTypePolicy:
     # asking the service first.
     CHECKED_METHODS: List[str] = ["POST"]
 
-    def __init__(self, content_type: Optional[str], enforced: bool = True):
+    def __init__(self, content_type: Optional[str], enforced: bool = True) -> None:
         """
         Constructor
         :param content_type: The Content-Type header of the request.
