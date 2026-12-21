@@ -23,8 +23,8 @@ from typing_extensions import override
 from tornado.httputil import HTTPHeaders
 from tornado.web import RequestHandler
 
-from neuro_san.service.http.cors.cors_config import CorsConfig
 from neuro_san.service.http.cors.cors_policy import CorsPolicy
+from neuro_san.service.http.cors.cors_policy_factory import CorsPolicyFactory
 
 
 class CorsRequestHandler(RequestHandler):
@@ -62,7 +62,7 @@ class CorsRequestHandler(RequestHandler):
         :return: The policy, which admits nothing until an operator names an
                  origin.
         """
-        return CorsConfig.policy()
+        return CorsPolicyFactory.create_cors_policy()
 
     def cors_methods(self) -> List[str]:
         """
