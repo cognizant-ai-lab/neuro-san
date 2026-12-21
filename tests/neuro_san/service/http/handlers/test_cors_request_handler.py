@@ -138,14 +138,14 @@ class TestCorsRequestHandler(AsyncHTTPTestCase):
         return self.fetch("/probe/ok", method="OPTIONS", headers=headers,
                           raise_error=False)
 
-    def test_nothing_is_admitted_until_an_origin_is_named(self):
+    def test_nothing_is_admitted_until_an_origin_is_named(self) -> None:
         """A service out of the box leaves the browser's same-origin rule in place."""
         response: HTTPResponse = self.get_probe(self.CONSOLE)
         self.assertEqual(200, response.code)
         self.assertIsNone(response.headers.get(self.ALLOW_ORIGIN))
         self.assertIsNone(response.headers.get(self.VARY))
 
-    def test_a_named_origin_may_read_the_answer(self):
+    def test_a_named_origin_may_read_the_answer(self) -> None:
         """The page an operator named is the one the browser hands the answer to."""
         self.admit(self.CONSOLE)
         response: HTTPResponse = self.get_probe(self.CONSOLE)
@@ -153,7 +153,7 @@ class TestCorsRequestHandler(AsyncHTTPTestCase):
         self.assertEqual(self.CONSOLE, response.headers.get(self.ALLOW_ORIGIN))
         self.assertEqual("Origin", response.headers.get(self.VARY))
 
-    def test_every_other_origin_is_refused(self):
+    def test_every_other_origin_is_refused(self) -> None:
         """Refusal is the absence of permission, so the answer names no origin."""
         self.admit(self.CONSOLE)
         response: HTTPResponse = self.get_probe(self.OTHER)
@@ -162,21 +162,21 @@ class TestCorsRequestHandler(AsyncHTTPTestCase):
         # A cache must not hand this answer to the page that is admitted.
         self.assertEqual("Origin", response.headers.get(self.VARY))
 
-    def test_a_caller_with_no_origin_is_untouched(self):
+    def test_a_caller_with_no_origin_is_untouched(self) -> None:
         """A process, a client library or a script reads no CORS header at all."""
         self.admit(self.CONSOLE)
         response: HTTPResponse = self.get_probe(None)
         self.assertEqual(200, response.code)
         self.assertIsNone(response.headers.get(self.ALLOW_ORIGIN))
 
-    def test_the_legacy_setting_still_admits_every_origin(self):
+    def test_the_legacy_setting_still_admits_every_origin(self) -> None:
         """A deployment that set the old flag keeps the answer it had."""
         os.environ[self.LEGACY_VARIABLE] = "true"
         response: HTTPResponse = self.get_probe(self.OTHER)
         self.assertEqual(200, response.code)
         self.assertEqual("*", response.headers.get(self.ALLOW_ORIGIN))
 
-    def test_a_preflight_names_the_methods_and_the_forwarded_metadata(self):
+    def test_a_preflight_names_the_methods_and_the_forwarded_metadata(self) -> None:
         """The agent API takes POST, and its metadata keys arrive as headers."""
         self.admit(self.CONSOLE)
         response: HTTPResponse = self.preflight(self.CONSOLE)
@@ -187,7 +187,7 @@ class TestCorsRequestHandler(AsyncHTTPTestCase):
         self.assertEqual(f"Content-Type, Transfer-Encoding, {self.METADATA_KEYS}", allowed)
         self.assertEqual("600", response.headers.get(self.MAX_AGE))
 
-    def test_a_refused_preflight_grants_nothing(self):
+    def test_a_refused_preflight_grants_nothing(self) -> None:
         """The browser stops the real call, having been granted no method."""
         self.admit(self.CONSOLE)
         response: HTTPResponse = self.preflight(self.OTHER)
@@ -195,7 +195,7 @@ class TestCorsRequestHandler(AsyncHTTPTestCase):
         self.assertIsNone(response.headers.get(self.ALLOW_ORIGIN))
         self.assertIsNone(response.headers.get(self.ALLOW_METHODS))
 
-    def test_an_error_answer_carries_the_headers_too(self):
+    def test_an_error_answer_carries_the_headers_too(self) -> None:
         """
         Without this the page sees a network failure in place of the error,
         because a browser hides an answer it was given no permission to read.
@@ -205,7 +205,7 @@ class TestCorsRequestHandler(AsyncHTTPTestCase):
         self.assertEqual(500, response.code)
         self.assertEqual(self.CONSOLE, response.headers.get(self.ALLOW_ORIGIN))
 
-    def test_more_than_one_origin_may_be_named(self):
+    def test_more_than_one_origin_may_be_named(self) -> None:
         """An operator names the console and the preview site in one setting."""
         self.admit(f"{self.CONSOLE}, {self.OTHER}")
         first: HTTPResponse = self.get_probe(self.CONSOLE)

@@ -121,13 +121,13 @@ class TestMcpRootHandler(AsyncHTTPTestCase):
         }
         return self.fetch("/mcp", method="OPTIONS", headers=headers, raise_error=False)
 
-    def test_the_session_delete_stays_advertised(self):
+    def test_the_session_delete_stays_advertised(self) -> None:
         """A browser MCP client cannot end its session unless DELETE is offered."""
         response: HTTPResponse = self.preflight(self.CONSOLE)
         self.assertEqual(204, response.code)
         self.assertEqual("GET, POST, DELETE, OPTIONS", response.headers.get(self.ALLOW_METHODS))
 
-    def test_the_endpoint_answers_from_the_policy(self):
+    def test_the_endpoint_answers_from_the_policy(self) -> None:
         """MCP set the wildcard by hand, out of reach of any setting."""
         admitted: HTTPResponse = self.preflight(self.CONSOLE)
         refused: HTTPResponse = self.preflight(self.OTHER)

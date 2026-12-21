@@ -104,19 +104,19 @@ class TestHealthCheckHandler(AsyncHTTPTestCase):
         headers: Dict[str, str] = {"Origin": origin}
         return self.fetch("/readyz", method="GET", headers=headers, raise_error=False)
 
-    def test_a_named_origin_may_read_the_probe(self):
+    def test_a_named_origin_may_read_the_probe(self) -> None:
         """A status page on the admitted origin reads the probe's answer."""
         response: HTTPResponse = self.probe(self.CONSOLE)
         self.assertEqual(200, response.code)
         self.assertEqual(self.CONSOLE, response.headers.get(self.ALLOW_ORIGIN))
 
-    def test_every_other_origin_is_refused(self):
+    def test_every_other_origin_is_refused(self) -> None:
         """The probe is as closed to an unnamed page as the agent API is."""
         response: HTTPResponse = self.probe(self.OTHER)
         self.assertEqual(200, response.code)
         self.assertIsNone(response.headers.get(self.ALLOW_ORIGIN))
 
-    def test_a_preflight_advertises_only_what_the_probe_answers(self):
+    def test_a_preflight_advertises_only_what_the_probe_answers(self) -> None:
         """The probe takes no POST, and forwards no metadata, so it offers neither."""
         headers: Dict[str, str] = {
             "Origin": self.CONSOLE,
