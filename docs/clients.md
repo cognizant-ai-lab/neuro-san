@@ -141,8 +141,8 @@ them yet. Their binary data is a base64 string in `base64` next to a `mime_type`
 A page running in a browser is a client like any other, with two requirements that come from the browser rather than
 from neuro-san.
 
-The first is the origin. The server must name the page's origin in `AGENT_ALLOW_CORS_ORIGINS`, a comma separated list;
-a service that names none admits none, and the browser then hides every answer from the page.
+For a cross-origin page, the server must name the page's origin in `AGENT_ALLOW_CORS_ORIGINS`, a comma separated list;
+without this setting or the legacy flag below, the browser hides cross-origin responses from the page.
 
 The older `AGENT_ALLOW_CORS_HEADERS` flag is still honored for a deployment that has not moved: set, with no origins
 named, it admits every origin and logs a deprecation warning. A named list takes precedence over it.
