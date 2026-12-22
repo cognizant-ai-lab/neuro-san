@@ -112,8 +112,12 @@ DEFAULT_CONFIG: Dict[str, Any] = {
 
         # The HTTP listener.
         "http": {
-            # Any value enables
+            # Deprecated: any value admits every origin. Prefer the named list below.
             "AGENT_ALLOW_CORS_HEADERS": None,
+            # Comma separated origins a browser page may call this service from.
+            # None admits none, which is what a service with no caller
+            # authentication should do until an operator names a page.
+            "AGENT_ALLOW_CORS_ORIGINS": None,
             # None falls back to HttpServerConfig.http_probe_port
             "AGENT_HEALTH_PROBE_PORT": None,
             "AGENT_HTTP_CONNECTIONS_BACKLOG": "128",
@@ -125,7 +129,11 @@ DEFAULT_CONFIG: Dict[str, Any] = {
             # None falls back to api/grpc/agent_service.json
             "AGENT_OPENAPI_SPEC": None,
             # Old alias for AGENT_HTTP_PORT, which also holds the final default
-            "AGENT_PORT": "8080"
+            "AGENT_PORT": "8080",
+            # A POST that carries an Origin must state a JSON content type, which
+            # a browser cannot send without first asking permission. Set false
+            # only while pages that post a form or text body are moved over.
+            "AGENT_REQUIRE_JSON_CONTENT_TYPE": "true"
         },
 
         # Concurrency and request lifetime.

@@ -39,6 +39,8 @@ from neuro_san.service.generic.async_agent_service_provider import AsyncAgentSer
 from neuro_san.service.interfaces.agent_authorizer import AgentAuthorizer
 from neuro_san.service.utils.request_util import RequestUtil
 from neuro_san.service.utils.server_context import ServerContext
+from neuro_san.service.http.cors.content_type_policy import ContentTypePolicy
+from neuro_san.service.http.cors.cors_policy_factory import CorsPolicyFactory
 from neuro_san.service.http.logging.http_logger import HttpLogger
 
 
@@ -50,6 +52,14 @@ class BaseRequestHandler(RequestHandler):
     into local handler context.
     """
     request_id_counter: AsyncAtomicCounter = AsyncAtomicCounter()
+
+    ORIGIN_HEADER: str = "Origin"
+
+    CONTENT_TYPE_HEADER: str = "Content-Type"
+
+    UNSUPPORTED_CONTENT_TYPE_MESSAGE: str = (
+        "A request sent from a browser page must carry a JSON Content-Type."
+    )
 
     # pylint: disable=attribute-defined-outside-init
     def initialize(self, **kwargs):
@@ -236,6 +246,29 @@ class BaseRequestHandler(RequestHandler):
 
         self.logger.debug(self.get_metadata(), "[%d] [REQUEST RECEIVED] %s %s",
                           self.worker_id, self.request.method, self.request.uri)
+
+        if not self.is_content_type_allowed():
+            self.logger.warning(self.get_metadata(),
+                                "[%d] Refused %s %s: a browser page sent the content type %s",
+                                self.worker_id, self.request.method, self.request.uri,
+                                self.request.headers.get(BaseRequestHandler.CONTENT_TYPE_HEADER, ""))
+            self.do_finish(HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+                           BaseRequestHandler.UNSUPPORTED_CONTENT_TYPE_MESSAGE)
+            return
+
+    def is_content_type_allowed(self) -> bool:
+        """
+        Report whether this request's content type lets it reach the endpoint.
+
+        The rule is read per request, as the cross-origin settings beside it
+        are, so an operator who turns it off does not restart the service.
+
+        :return: True when the request may go through.
+        """
+        origin: str = self.request.headers.get(BaseRequestHandler.ORIGIN_HEADER, "")
+        content_type: str = self.request.headers.get(BaseRequestHandler.CONTENT_TYPE_HEADER, "")
+        policy: ContentTypePolicy = CorsPolicyFactory.create_content_type_policy(content_type)
+        return policy.allows_content_type(self.request.method, origin)
 
     def do_finish(self, status_code: HTTPStatus = HTTPStatus.OK, err_message: Optional[str] = None):
         """
