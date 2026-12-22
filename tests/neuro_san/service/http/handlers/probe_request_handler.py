@@ -26,18 +26,23 @@ class ProbeRequestHandler(BaseRequestHandler):
     Answering "reached" rather than nothing is what makes it useful: a test can
     tell a request the base let through from one it turned away, without
     reading the base's own state. The answer says no more than that, and in
-    particular repeats nothing the caller sent.
+    particular repeats nothing the caller sent. It also fails on demand, so a
+    test can see what a browser is told when the endpoint raises.
     """
 
     REACHED: str = "reached"
 
-    async def get(self, _mode: str) -> None:
-        """
-        Answer a GET, saying the endpoint itself ran.
+    FAIL_MODE: str = "fail"
 
-        :param _mode: The last part of the path, which the route matches on and
-                      this endpoint has no use for.
+    async def get(self, mode: str) -> None:
         """
+        Answer a GET, or fail when the path asks for a failure.
+
+        :param mode: The last part of the path, "fail" to raise.
+        :raises RuntimeError: When the path asks for a failure.
+        """
+        if mode == ProbeRequestHandler.FAIL_MODE:
+            raise RuntimeError("the endpoint failed")
         self.write({"status": ProbeRequestHandler.REACHED})
         self.do_finish()
 

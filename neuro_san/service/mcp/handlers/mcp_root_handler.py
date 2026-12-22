@@ -18,11 +18,14 @@
 import json
 from typing import Any
 from typing import Dict
+from typing import List
 from typing import Tuple
 
 from http import HTTPStatus
 
 from leaf_common.validation.dictionary_validator import DictionaryValidator
+
+from typing_extensions import override
 
 from neuro_san.internals.interfaces.agent_storage_source import AgentStorageSource
 from neuro_san.service.http.handlers.base_request_handler import BaseRequestHandler
@@ -64,14 +67,15 @@ class McpRootHandler(BaseRequestHandler):
         # For tool requests, we need to validate tool call arguments:
         self.tool_request_validator: ToolRequestValidator = ToolRequestValidator(self.openapi_service_spec)
 
-        self.set_header("Access-Control-Allow-Origin", "*")
-        self.set_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-        headers: str = "Content-Type, Transfer-Encoding"
-        metadata_headers: str = ", ".join(self.forwarded_request_metadata)
-        if len(metadata_headers) > 0:
-            headers += f", {metadata_headers}"
-        # Set all allowed headers:
-        self.set_header("Access-Control-Allow-Headers", headers)
+    @override
+    def cors_methods(self) -> List[str]:
+        """
+        State the methods MCP answers, which include the DELETE that ends a
+        session and that no other endpoint of this service takes.
+
+        :return: The methods to advertise to a browser.
+        """
+        return ["GET", "POST", "DELETE", "OPTIONS"]
 
     async def post(self):
         """

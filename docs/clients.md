@@ -136,6 +136,52 @@ them yet. Their binary data is a base64 string in `base64` next to a `mime_type`
 `value`. The complete schema is LangChain's
 [standard content blocks](https://docs.langchain.com/oss/python/langchain/messages#message-content).
 
+### Calling the HTTP API from a browser page
+
+A page running in a browser is a client like any other, with two requirements that come from the browser rather than
+from neuro-san.
+
+For a cross-origin page, the server must name the page's origin in `AGENT_ALLOW_CORS_ORIGINS`, a comma separated list;
+without this setting or the legacy flag below, the browser hides cross-origin responses from the page.
+
+The older `AGENT_ALLOW_CORS_HEADERS` flag is still honored for a deployment that has not moved: set, with no origins
+named, it admits every origin and logs a deprecation warning. A named list takes precedence over it.
+
+The second is the content type. Every POST this API takes carries a JSON body, and from a browser the request must say
+so:
+
+```javascript
+fetch("http://localhost:8080/api/v1/hello_world/streaming_chat", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({user_message: {text: "greetings to the orb"}})
+})
+```
+
+Without that header, a `fetch()` given a string body sends `Content-Type: text/plain;charset=UTF-8`, and the server
+answers `415 Unsupported Media Type` without running the agent. `application/x-www-form-urlencoded` and
+`multipart/form-data` are refused the same way, so an HTML form cannot post to the agent API at all.
+
+Those three are the only content types a browser sends without asking the server's permission first, which is why they
+are refused: a POST that used one would reach the agent whatever origins are admitted, since the origin list is only
+consulted when the browser asks. Requiring JSON makes the browser ask.
+
+This applies to a same-origin page as well, because a browser sends an `Origin` header on every POST, including one
+back to the page's own origin.
+
+Nothing else is affected. A process, a client library, a script or another server sends no `Origin` header, so the
+rule passes it through whatever content type it sends. The curl examples below send no `Content-Type` at all and work
+unchanged.
+
+A deployment with a page that cannot be changed yet can turn the requirement off for the whole service:
+
+```bash
+export AGENT_REQUIRE_JSON_CONTENT_TYPE=false
+```
+
+It is on by default, and leaving it on is the right end state: with it off, any page a user visits can start an agent
+run on a neuro-san their browser can reach.
+
 ### Using curl to interact with a neuro-san server
 
 In one window start up a neuro-san server:
