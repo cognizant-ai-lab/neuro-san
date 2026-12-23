@@ -17,6 +17,8 @@
 
 from typing import Any
 from typing import Dict
+from typing import Optional
+from typing import Tuple
 
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
@@ -141,3 +143,103 @@ class TestBranchActivation(IsolatedAsyncioTestCase):
                 }
 
                 self.assertEqual(activation.get_assignments(), "The inquiry is 'I loved Dune.'.")
+
+    @staticmethod
+    def _make_build_activation(
+        command: Optional[str] = None,
+        assignments: Optional[str] = None,
+    ) -> Tuple[BranchActivation, MagicMock]:
+        """
+        Build a BranchActivation wired to a mocked RunContext for build() tests.
+
+        :param command: Optional command string to place in agent_tool_spec
+        :param assignments: Optional override return value for get_assignments()
+        :return: Tuple of (activation, mocked_run_context)
+        """
+        activation: BranchActivation = BranchActivation.__new__(BranchActivation)
+        spec: Dict[str, Any] = {"name": "stage_agent", "instructions": "Run analysis."}
+        if command is not None:
+            spec["command"] = command
+        activation.agent_tool_spec = spec
+        activation.arguments = {}
+        if assignments is not None:
+            activation.get_assignments = MagicMock(return_value=assignments)
+        activation.journal = MagicMock()
+        activation.create_resources = AsyncMock()
+        activation.factory = MagicMock()
+        activation.factory.get_name_from_spec = MagicMock(return_value="stage_agent")
+
+        run_context: MagicMock = MagicMock()
+        mock_run: MagicMock = MagicMock()
+        mock_run.requires_action = MagicMock(return_value=False)
+        run_context.submit_message = AsyncMock(return_value=mock_run)
+        run_context.wait_on_run = AsyncMock(return_value=mock_run)
+        run_context.get_response = AsyncMock(return_value=[AIMessage(content="complete")])
+        activation.run_context = run_context
+        return activation, run_context
+
+    async def test_build_submits_default_kickoff_when_no_assignments_or_command(self) -> None:
+        """
+        When a sub-agent has no arguments passed and no command field, build()
+        submits the default kickoff message rather than an empty string.
+        """
+        activation, run_context = self._make_build_activation()
+
+        result: BaseMessage = await activation.build()
+
+        run_context.submit_message.assert_awaited_once_with(BranchActivation.DEFAULT_KICKOFF_MESSAGE)
+        self.assertEqual(result.content, "complete")
+
+    async def test_build_submits_command_when_no_assignments(self) -> None:
+        """
+        When a sub-agent has no arguments but declares a command field, build()
+        submits the command string without a leading newline.
+        """
+        activation, run_context = self._make_build_activation(command="Execute stage 1 analysis.")
+
+        result: BaseMessage = await activation.build()
+
+        run_context.submit_message.assert_awaited_once_with("Execute stage 1 analysis.")
+        self.assertEqual(result.content, "complete")
+
+    async def test_build_submits_default_kickoff_when_assignments_and_command_are_whitespace(self) -> None:
+        """
+        When assignments and command are whitespace strings, build() submits the default kickoff message.
+        """
+        activation, run_context = self._make_build_activation(command="   ", assignments="   ")
+
+        result: BaseMessage = await activation.build()
+
+        run_context.submit_message.assert_awaited_once_with(BranchActivation.DEFAULT_KICKOFF_MESSAGE)
+        self.assertEqual(result.content, "complete")
+
+    async def test_build_ignores_whitespace_only_assignments_or_command(self) -> None:
+        """
+        Whitespace-only assignments or whitespace-only command do not add stray newlines
+        when the other field carries real content.
+        """
+        activation_cmd, run_context_cmd = self._make_build_activation(command="Execute step 1.", assignments="   ")
+        await activation_cmd.build()
+        run_context_cmd.submit_message.assert_awaited_once_with("Execute step 1.")
+
+        activation_assign, run_context_assign = self._make_build_activation(
+            command="   ",
+            assignments="The input data is ready.",
+        )
+        await activation_assign.build()
+        run_context_assign.submit_message.assert_awaited_once_with("The input data is ready.")
+
+    async def test_build_combines_assignments_and_command_when_both_present(self) -> None:
+        """
+        When both assignments and command are provided, build() combines them separated by newline.
+        """
+        activation, run_context = self._make_build_activation(
+            command="Execute step 1.",
+            assignments="The input data is ready.",
+        )
+
+        result: BaseMessage = await activation.build()
+
+        expected_message: str = "The input data is ready.\nExecute step 1."
+        run_context.submit_message.assert_awaited_once_with(expected_message)
+        self.assertEqual(result.content, "complete")

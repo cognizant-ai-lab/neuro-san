@@ -47,6 +47,7 @@ from neuro_san.internals.errors.error_detector import ErrorDetector
 from neuro_san.internals.journals.journal import Journal
 from neuro_san.internals.journals.origination import Origination
 from neuro_san.internals.run_context.interfaces.tool_caller import ToolCaller
+from neuro_san.internals.run_context.langchain.core.retry_backoff import RetryBackoff
 from neuro_san.internals.run_context.langchain.core.tool_exchange_recorder import ToolExchangeRecorder
 from neuro_san.internals.run_context.langchain.journaling.journaling_callback_handler import JournalingCallbackHandler
 from neuro_san.internals.run_context.langchain.token_counting.langchain_token_counter import LangChainTokenCounter
@@ -111,6 +112,9 @@ class RunContextRunnable(NeuroSanRunnable):
     # SkipValidation makes pydantic keep this list instead of a copy.
     # None when no history is kept.
     chat_history: SkipValidation[List[BaseMessage]]
+
+    # Effective llm_config for this agent, used for retry backoff settings.
+    llm_config: Optional[Dict[str, Any]] = None
 
     # This guy needs to be a pydantic class and in order to have
     # a non-pydantic Journal as a member, we need to do this.
@@ -210,8 +214,9 @@ class RunContextRunnable(NeuroSanRunnable):
             # into the agent-chain task. This is what propagates the owning handler to
             # every descendant run while retaining it as the nearest active scope.
             with journaling_callback.scope():
-                await token_counter.count_tokens(self.invoke_agent_chain(inputs, runnable_config, max_attempts),
-                                                 max_execution_seconds)
+                await token_counter.count_tokens(
+                    self.invoke_agent_chain(inputs, runnable_config, max_attempts, max_execution_seconds),
+                    max_execution_seconds)
         except AsyncTimeout:
             # The token counter already wrote the final AIMessage to the journal
             # (before its token-accounting messages, to preserve message order).
@@ -225,18 +230,28 @@ class RunContextRunnable(NeuroSanRunnable):
         return inputs
 
     # pylint: disable=too-many-statements
-    async def invoke_agent_chain(self, inputs: Dict[str, Any], runnable_config: Dict[str, Any], max_attempts: int):
+    async def invoke_agent_chain(self, inputs: Dict[str, Any], runnable_config: Dict[str, Any], max_attempts: int,
+                                 max_execution_seconds: Optional[float] = None) -> None:
         """
         Set the agent in motion
 
         :param inputs: The inputs to the agent_executor
         :param runnable_config: The runnable_config to send to the agent_executor
         :param max_attempts: The maximum number of attempts to make allowing for errors of any kind.
+        :param max_execution_seconds: The overall time budget for this call, if any. Retry backoff
+                    sleeps are capped to whatever remains of this budget.
         """
         chain_result: Union[Dict[str, Any], AIMessage] = None
         attempts: int = max_attempts
         exception: Exception = None
         backtrace: str = None
+        retry_backoff: RetryBackoff = RetryBackoff.from_runnable_context(
+            invocation_context=getattr(self, "invocation_context", None),
+            tool_caller=getattr(self, "tool_caller", None),
+            llm_config=self.llm_config,
+            max_execution_seconds=max_execution_seconds,
+            sensitive_logger=getattr(self, "sensitive_logger", None),
+        )
         while chain_result is None and attempts > 0:
             # Reset any backtrace from a previous attempt so that whatever is
             # logged after the loop always corresponds to the exception that
@@ -303,6 +318,10 @@ class RunContextRunnable(NeuroSanRunnable):
                 exception = exception_error
                 backtrace = traceback.format_exc()
 
+            if chain_result is None and attempts > 0:
+                attempt_index: int = max(0, max_attempts - attempts - 1)
+                await retry_backoff.sleep_before_retry(attempt_index, exception)
+
         if chain_result is None and backtrace is not None:
             # Keep the full backtrace in the server logs only. Passing it
             # through as error details would return raw stack traces to clients.
@@ -360,7 +379,6 @@ class RunContextRunnable(NeuroSanRunnable):
         # an API key problem, so return None and let the caller retry.
         if backtrace is not None and ApiKeyErrorCheck.check_for_internal_error(backtrace):
             return None
-
         message: Optional[str] = ApiKeyErrorCheck.check_for_api_key_exception(error)
         if message is not None:
             # Log the error with technical details for debugging purposes,
