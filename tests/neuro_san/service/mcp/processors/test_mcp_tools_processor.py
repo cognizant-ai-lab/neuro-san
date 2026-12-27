@@ -29,12 +29,15 @@ from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
+import jsonschema
 from typing_extensions import override
 
+from neuro_san import TOP_LEVEL_DIR
 from neuro_san.internals.graph.registry.agent_network import AgentNetwork
 from neuro_san.internals.interfaces.storage_class import StorageClass
 from neuro_san.internals.network_providers.agent_network_storage import AgentNetworkStorage
 from neuro_san.service.mcp.processors.mcp_tools_processor import McpToolsProcessor
+from neuro_san.service.mcp.validation.tool_request_validator import ToolRequestValidator
 
 
 # These tests exercise deliberately-internal helpers directly; suppress
@@ -146,6 +149,23 @@ class TestMcpToolsProcessor(IsolatedAsyncioTestCase):
             if tool.get("name") == name:
                 return tool
         return None
+
+    async def test_list_tools_matches_mcp_schema(self) -> None:
+        """
+        Validate the complete tool listing with the packaged request and MCP schemas.
+        """
+        with open(TOP_LEVEL_DIR.get_file_in_basis("api/grpc/agent_service.json"), encoding="utf-8") as spec_file:
+            validator = ToolRequestValidator(json.load(spec_file))
+        processor = McpToolsProcessor(MagicMock(), {StorageClass.PUBLIC: self.storage}, self.agent_policy, validator)
+        response: Dict[str, Any] = await processor.list_tools(7, {})
+        result: Dict[str, Any] = response.get("result", {})
+        self.assertEqual(len(result.get("tools", [])), 2)
+
+        schema_path: str = TOP_LEVEL_DIR.get_file_in_basis("service/mcp/validation/mcp-schema-2025-06-18.json")
+        with open(schema_path, encoding="utf-8") as schema_file:
+            schema: Dict[str, Any] = json.load(schema_file)
+        schema["$ref"] = "#/definitions/ListToolsResult"
+        jsonschema.validate(instance=result, schema=schema)
 
     async def test_list_tools_advertises_safe_name_with_title(self) -> None:
         """

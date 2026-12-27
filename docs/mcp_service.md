@@ -68,13 +68,13 @@ that breaks the provider rule before the LLM sees it, and still calls the server
 name. Tools from a current neuro-san server normally arrive already renamed, so this covers other
 MCP servers and older neuro-san servers.
 
-Chat request to an agent network becomes a tool call, with the following json schema,
-replicated from neuro-san OpenAPI specification:
+The server exposes the properties of the OpenAPI `ChatRequest` directly on the tool's `inputSchema`.
+This lets clients that reject top-level `allOf` use the tool. The example shortens some descriptions.
 
     ```json
     {
-            "name": agent_name,
-            "description": tool_description,
+            "name": "agent_name",
+            "description": "tool_description",
             "inputSchema": {
               "components": {
                   "schemas": {
@@ -205,11 +205,7 @@ replicated from neuro-san OpenAPI specification:
                           "$ref": "#/components/schemas/ChatFilter"
                         }
                       },
-                      "description": "Request structure for Chat gRPC method",
-                      "required": [
-                        "user_message"
-                      ],
-                      "additionalProperties": false
+                      "description": "Request structure for Chat gRPC method"
                     },
                     "ContentBlocks": {
                       "type": "object",
@@ -297,8 +293,16 @@ replicated from neuro-san OpenAPI specification:
                       }
                     }
                   }
-              },                
-              "$ref": "#/components/schemas/ChatRequest"
+              },
+              "type": "object",
+              "properties": {
+                "sly_data": {"type": "object"},
+                "user_message": {"$ref": "#/components/schemas/ChatMessage"},
+                "chat_context": {"$ref": "#/components/schemas/ChatContext"},
+                "chat_filter": {"$ref": "#/components/schemas/ChatFilter"}
+              },
+              "required": ["user_message"],
+              "additionalProperties": false
             }
     }
     ```
@@ -364,28 +368,31 @@ Server response: HTTP 202 if connection activated successfully.
       -d '{"jsonrpc":"2.0","id":3,"method":"tools/list","params":{}}'
     ```
 
-Server response body:
+The server returns the following response for a single `hello_world` tool. The example shortens the description
+and omits optional properties and supporting schema definitions for brevity. Each call requires `user_message`.
+The server rejects unknown top-level arguments.
 
     ```json
     {
       "jsonrpc": "2.0",
-      "id": 1,
+      "id": 3,
       "result": {
         "tools": [
           {
             "name": "hello_world",
-            "description": "\nI can help you to make a terse announcement.\nTell me what your target audience is, and what sentiment you would like to relate.\n",
+            "description": "I can help you to make a terse announcement.",
             "inputSchema": {
-              "type": "object",
-              "properties": {
-                "input": {
-                  "type": "string",
-                  "description": "text input for chat request"
+              "components": {
+                "schemas": {
+                  "ChatMessage": {"type": "object", "properties": {"text": {"type": "string"}}}
                 }
               },
-              "required": [
-                "input"
-              ]
+              "type": "object",
+              "properties": {
+                "user_message": {"$ref": "#/components/schemas/ChatMessage"}
+              },
+              "required": ["user_message"],
+              "additionalProperties": false
             }
           }
         ]
